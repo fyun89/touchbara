@@ -1,0 +1,43 @@
+import AppKit
+import TouchbaraCore
+import TouchbaraSystem
+
+/// The application delegate. It runs the launch questions about an old-format config file before anything
+/// else is built, starts the coordinator when the run may start, answers whether the app may terminate now,
+/// and lets the coordinator restore the Dock and the Touch Bar when the app terminates.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var coordinator: AppCoordinator?
+
+    /// Runs the launch flow first, and builds the app only when the run may start. A Quit answers before anything
+    /// else exists: no coordinator and no service is built at all.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let outcome = ConfigStartupFlow.run(
+            store: ConfigStore(fileURL: AppSupportPaths.configFile), asker: AlertStartupAsker())
+        switch outcome {
+        case .quit:
+            NSApp.terminate(nil)
+            return
+        case .started(let startup):
+            let service = ConfigService(startup: startup)
+            let notifier = ConfigNotifier(fileName: AppSupportPaths.configFile.lastPathComponent)
+            notifier.raiseLaunchNotices(startup)
+            let started = AppCoordinator(config: service, notifier: notifier)
+            coordinator = started
+            started.start()
+        }
+    }
+
+    /// The answer to a terminate request: with a coordinator the quit controller decides, asking about the
+    /// open drafts and the unapplied look; without one there is nothing to ask, so the app ends at once. The
+    /// launch flow's Quit and a quit before the coordinator exists land here too, and must not wait.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let coordinator else { return .terminateNow }
+        return coordinator.terminationReply()
+    }
+
+    /// Restores the Dock and the Touch Bar once the app has decided to terminate. It does nothing when the
+    /// app quit at the launch flow, so the coordinator stays optional.
+    func applicationWillTerminate(_ notification: Notification) {
+        coordinator?.shutdown()
+    }
+}

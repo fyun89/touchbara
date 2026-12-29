@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a new feature
+labels: [enhancement]
+body:
+  - type: input
+    id: who
+    attributes:
+      label: Who is it for?
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What does it do?
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When do you need it?
+      description: The situation you are in when you would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: app
+    attributes:
+      label: Does it involve another app?
+      description: If yes, name the app, say what it does and how it should work with Touchbara. If no, write "no". Do not include personal information or private text.
+    validations:
+      required: true
