@@ -33,4 +33,6 @@ struct StatusSnapshot {
     let canEdit: Bool
     /// Where the last edit went, or why a save failed. Nil when there is nothing to say.
     let editNotice: String?
+    /// True while the updater holds a found update, which the status menu offers until its session finishes.
+    let updateFound: Bool
 }

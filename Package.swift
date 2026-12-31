@@ -13,6 +13,10 @@ let package = Package(
         .library(name: "TouchbaraCore", targets: ["TouchbaraCore"]),
         .executable(name: "Touchbara", targets: ["Touchbara"])
     ],
+    // Sparkle is pinned exactly. Only the Touchbara executable depends on it; the core targets never import it.
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")
+    ],
     targets: [
         .target(
             name: "TouchbaraCore",
@@ -27,7 +31,11 @@ let package = Package(
         ),
         .executableTarget(
             name: "Touchbara",
-            dependencies: ["TouchbaraCore", "TouchbaraSystem"],
+            dependencies: [
+                "TouchbaraCore",
+                "TouchbaraSystem",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
             path: "Sources/Touchbara",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

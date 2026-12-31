@@ -23,7 +23,7 @@ enum StatusMenuBuilder {
     /// The sections in the order their rows appear in the menu, and the one place that names the section files.
     private static let sections: [any StatusMenuSection.Type] = [
         GroupsMenuSection.self, EditMenuSection.self, SettingsMenuSection.self,
-        ToolsMenuSection.self, ProblemsMenuSection.self, QuitMenuSection.self
+        ToolsMenuSection.self, ProblemsMenuSection.self, UpdateMenuSection.self, QuitMenuSection.self
     ]
 
     static func fill(_ menu: NSMenu, snapshot: StatusSnapshot, router: MenuRouter, actions: StatusMenuActions)

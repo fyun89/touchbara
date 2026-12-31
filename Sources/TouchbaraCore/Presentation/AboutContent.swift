@@ -1,10 +1,10 @@
 import Foundation
 
 /// The words of the General tab that talk about the app itself: the version line at the top of the
-/// tab, the licence and warranty lines of the About group, the words beside the buttons whose feature is
-/// not ready yet, the licence notice and the rule for the full licence text behind "View Licence", and the
-/// titles and addresses of the "Source Code on GitHub" and "Buy Felix a coffee" buttons. They are held here so the
-/// wording of the window changes in one file, and so a test can compare whole strings without opening a window.
+/// tab, the licence and warranty lines of the About group, the licence notice and the rule for the full
+/// licence text behind "View Licence", and the titles and addresses of the "Source Code on GitHub" and
+/// "Buy Felix a coffee" buttons. They are held here so the wording of the window changes in one file, and
+/// so a test can compare whole strings without opening a window.
 public enum AboutContent {
     /// The line at the top of the General tab, from `CFBundleShortVersionString` and `CFBundleVersion`. A
     /// part that is missing is left out of the line, so the line never shows a hole where a number belongs.
@@ -34,9 +34,6 @@ public enum AboutContent {
     /// The plain no-liability line of the About group: the substance of the licence's warranty disclaimer, in the
     /// words a user reads rather than the capitalised paragraph of the licence text.
     public static let warrantyLine = "Provided as is, without warranty of any kind."
-
-    /// The words beside a button that is disabled until its feature exists, so the state is not told by dimming alone.
-    public static let comingSoon = "Coming soon"
 
     /// The title of the About button that opens the project's page on GitHub. The window and VoiceOver both read
     /// these words, so the button is named for what it opens.

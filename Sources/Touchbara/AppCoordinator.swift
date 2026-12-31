@@ -34,6 +34,8 @@ final class AppCoordinator {
     private let edit: EditModeController
     /// Raises the notices a save did not reach: Edit Bar's saves and the Functions tab's saves alike.
     private let notifier: ConfigNotifier
+    /// The updater that the app started at launch. The status menu reads its found update and runs its check.
+    private let updates: UpdateControlling
     /// The session of the Settings > Functions tab: the draft both lists read, and the lock that keeps it and
     /// Edit Bar from editing config.json at once. Built on the first ask, which the menu makes by reading
     /// the lock, so the two never hold the file together.
@@ -55,7 +57,7 @@ final class AppCoordinator {
     /// there is never a second copy of it.
     private lazy var settingsWindow = SettingsWindowController(
         functions: functions, openConfigFolder: { [unowned self] in self.openConfigFolder() },
-        appearanceHost: self, barHost: self, scripts: scripts)
+        appearanceHost: self, barHost: self, scripts: scripts, updates: updates)
     /// What the bar shows: the group it shows and the layer that draws it. Built on the first ask, so
     /// that its context comes from `context`, the one the popup reads too.
     private lazy var content = BarContentController(
@@ -103,12 +105,13 @@ final class AppCoordinator {
     private var flagCarry = FullScreenFlagCarry()
 
     /// The coordinator is built only after the launch flow has decided where the run starts, so it takes the config
-    /// service that flow produced and loads nothing of its own.
-    init(config service: ConfigService, notifier: ConfigNotifier) {
+    /// service that flow produced and loads nothing of its own. It takes the updater that the app started at launch.
+    init(config service: ConfigService, notifier: ConfigNotifier, updates: UpdateControlling) {
         nudge = WindowNudgeService(accessor: accessor)
         miniScreen = MiniScreenController(gate: accessor.gate)
         config = service
         self.notifier = notifier
+        self.updates = updates
         // Edit mode reads config.json through the launch gate, so a blocked start blocks Edit Bar too, and it
         // saves config.json through the config owner, the one writer of the file after launch.
         // One set of app command buttons serves the presses and the Edit Bar tiles, so both read the same keys.
@@ -563,7 +566,8 @@ final class AppCoordinator {
             // reason comes first, since it explains that disabled menu item, and the menu adds the "Edit: "
             // prefix. The older Edit Bar note shows when the tab has no changes left.
             canEdit: mayStart && functions.allowsEditBar,
-            editNotice: functions.editBarNotice ?? edit.notice)
+            editNotice: functions.editBarNotice ?? edit.notice,
+            updateFound: updates.updateFound)
     }
 
     /// Every problem to list in the menu, one line each.
@@ -671,6 +675,11 @@ extension AppCoordinator: StatusMenuActions {
 
     func quit() {
         NSApplication.shared.terminate(nil)
+    }
+
+    /// Checks for updates, for the found update that the status menu offers. The updater brings its window forward.
+    func checkForUpdates() {
+        updates.checkForUpdates()
     }
 }
 

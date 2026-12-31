@@ -3,8 +3,8 @@ import TouchbaraCore
 
 /// The General tab's own block: the header line with the name of the app and its version, and below it the
 /// two-column form, whose first row is the Bar block, then a line, then the Mini screen row, then a line, and then the
-/// updates, support and about rows. The buttons whose feature is not there yet are disabled and say so beside them in
-/// words, and "View Licence" opens the whole licence text in a sheet on the settings window.
+/// updates, support and about rows, and "View Licence" opens the whole licence text in a sheet on the settings
+/// window. The Updates row is built by its own section.
 ///
 /// The tab of the settings window keeps the views of the sections and not the sections themselves, and a control keeps
 /// its target only weakly, so nothing would hold the objects that answer the actions of the rows. The section hands
@@ -51,19 +51,19 @@ final class GeneralSettingsSection: SettingsSection {
     /// The symbol of the support button: a coffee cup before its title.
     private static let coffeeSymbolName = "cup.and.saucer.fill"
 
-    /// Builds the section over the Bar block and the Mini screen row it places in its form: the header line, and
-    /// the rows, the Bar block first. The controls are added in that order
-    /// too, which is the tab order: the Bar block, then the Mini screen checkbox, its side pop-up and its two
-    /// opacity sliders, then Check for Updates, the coffee button, View Licence, Source Code on GitHub. The
-    /// openers join the list of the view before the row that owns a button names one of them as its target.
-    init(bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection) {
+    /// Builds the section over the Bar block, the Mini screen row and the Updates row it places in its form: the
+    /// header line, and the rows, the Bar block first. The controls are added in that order too, which is the tab
+    /// order: the Bar block, then the Mini screen checkbox, its side pop-up and its two opacity sliders, then Check for
+    /// Updates and Enable Automatic Check, the coffee button, View Licence, Source Code on GitHub. The openers join the
+    /// list of the view before the row that owns a button names one of them as its target.
+    init(bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection, updates: UpdatesSettingsSection) {
         let section = SectionView()
         section.keepAlive.append(licenceOpener)
         section.keepAlive.append(sourceCodeOpener)
         section.keepAlive.append(buyACoffeeOpener)
         view = section
         styleHeader()
-        addRows(bar: bar, miniScreen: miniScreen)
+        addRows(bar: bar, miniScreen: miniScreen, updates: updates)
         build()
     }
 
@@ -94,7 +94,9 @@ final class GeneralSettingsSection: SettingsSection {
     /// The Bar block is a row of this form, so its controls line up with the other controls of the tab. The
     /// Mini screen row holds two lines of controls, the checkbox and the side pop-up above the two opacity
     /// sliders, and its name sits beside the first of them.
-    private func addRows(bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection) {
+    private func addRows(
+        bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection, updates: UpdatesSettingsSection
+    ) {
         form.rowSpacing = Self.rowSpacing
         form.columnSpacing = Self.gap
         form.column(at: 0).xPlacement = NSGridCell.Placement.trailing
@@ -113,7 +115,7 @@ final class GeneralSettingsSection: SettingsSection {
         let miniScreenRow = form.addRow(with: [rowLabel("Mini screen"), miniScreen.view])
         miniScreenRow.yPlacement = NSGridCell.Placement.top
         form.addRow(with: [NSView(), separator()])
-        form.addRow(with: [rowLabel("Updates"), updatesRow()])
+        form.addRow(with: [rowLabel("Updates"), updates.view])
         form.addRow(with: [NSView(), separator()])
         form.addRow(with: [rowLabel(""), supportRow()])
         form.addRow(with: [NSView(), separator()])
@@ -151,18 +153,11 @@ final class GeneralSettingsSection: SettingsSection {
         ])
     }
 
-    /// The Updates row: the check button, disabled until there is something to check, and the words beside it that
-    /// say so.
-    private func updatesRow() -> NSView {
-        let button = pushButton(title: "Check for Updates", isEnabled: false)
-        return controlRow([button], caption: AboutContent.comingSoon)
-    }
-
     /// The support row: the "Buy Felix a coffee" button, with a coffee cup before its title and the arrow that marks a
     /// link out of the app beside it. It opens the support page in the default browser, so no words sit beside it.
     private func supportRow() -> NSView {
         let button = pushButton(
-            title: AboutContent.buyACoffeeTitle, isEnabled: true, target: buyACoffeeOpener,
+            title: AboutContent.buyACoffeeTitle, target: buyACoffeeOpener,
             action: #selector(buyACoffeeOpener.openBuyACoffee(_:)))
         showSymbol(named: Self.coffeeSymbolName, on: button, at: .imageLeading)
         return controlRow([button, linkMark()])
@@ -179,10 +174,10 @@ final class GeneralSettingsSection: SettingsSection {
         lines.alignment = .leading
         lines.spacing = Self.gap
         let viewLicence = pushButton(
-            title: "View Licence", isEnabled: true, target: licenceOpener,
+            title: "View Licence", target: licenceOpener,
             action: #selector(licenceOpener.showLicence(_:)))
         let sourceCode = pushButton(
-            title: AboutContent.sourceCodeTitle, isEnabled: true, showsLink: true, target: sourceCodeOpener,
+            title: AboutContent.sourceCodeTitle, showsLink: true, target: sourceCodeOpener,
             action: #selector(sourceCodeOpener.openSourceCode(_:)))
         let buttons = controlRow([viewLicence, sourceCode])
         let row = NSStackView(views: [lines, buttons])
@@ -192,30 +187,22 @@ final class GeneralSettingsSection: SettingsSection {
         return row
     }
 
-    /// The controls of one row with the words beside them: the controls first, in the order the tab reaches them with
-    /// Tab, and the words 8 pt after the last one.
-    private func controlRow(_ controls: [NSView], caption: String? = nil) -> NSStackView {
+    /// The controls of one row, in the order the tab reaches them with Tab, with 8 pt between them.
+    private func controlRow(_ controls: [NSView]) -> NSStackView {
         let row = NSStackView(views: controls)
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = Self.gap
-        if let caption {
-            row.addArrangedSubview(secondaryLabel(caption, selectable: false))
-        }
         return row
     }
 
-    /// A push button of the form: rounded, named by its title, and disabled while its feature is not there. A
-    /// disabled button has no target, so it cannot be pressed by any route, and the words VoiceOver reads carry the
-    /// state of the button too.
+    /// A push button of the form: rounded and named by its title, with the arrow of a link when it opens a page.
     private func pushButton(
-        title: String, isEnabled: Bool, showsLink: Bool = false, target: Any? = nil, action: Selector? = nil
+        title: String, showsLink: Bool = false, target: Any? = nil, action: Selector? = nil
     ) -> NSButton {
-        let pressedTarget: Any? = isEnabled ? target : nil
-        let button = NSButton(title: title, target: pressedTarget, action: action)
+        let button = NSButton(title: title, target: target, action: action)
         button.bezelStyle = .rounded
-        button.isEnabled = isEnabled
-        button.setAccessibilityLabel(spokenLabel(title: title, isEnabled: isEnabled))
+        button.setAccessibilityLabel(title)
         if showsLink {
             showLink(on: button)
         }
@@ -265,8 +252,8 @@ final class GeneralSettingsSection: SettingsSection {
         return label
     }
 
-    /// A line of words in the secondary colour: the words beside a control whose feature is not there yet, and the
-    /// two lines of the About block, which are selectable so that they can be copied out of the window.
+    /// A line of words in the secondary colour: the two lines of the About block, which are selectable so that they
+    /// can be copied out of the window.
     private func secondaryLabel(_ text: String, selectable: Bool) -> NSTextField {
         let label = NSTextField(labelWithString: text)
         label.textColor = .secondaryLabelColor
@@ -280,12 +267,6 @@ final class GeneralSettingsSection: SettingsSection {
         let box = NSBox()
         box.boxType = .separator
         return box
-    }
-
-    /// The words VoiceOver reads for a button: its title, and the words beside it as well while the feature is not
-    /// there yet, so that a disabled button is not told by its look alone.
-    private func spokenLabel(title: String, isEnabled: Bool) -> String {
-        isEnabled ? title : "\(title), \(AboutContent.comingSoon.lowercased())"
     }
 
     /// The view of the section, and the holder of the objects that answer the actions of its rows. The tab of the

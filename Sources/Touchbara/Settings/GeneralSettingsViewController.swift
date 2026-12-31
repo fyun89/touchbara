@@ -23,9 +23,16 @@ final class GeneralSettingsViewController: NSViewController {
     /// tab, since its controls answer their actions through it and a control keeps its target only weakly.
     private let miniScreen = MiniScreenSettingsSection()
 
-    /// Builds the tab over `host`, which the Bar block reads the bar's settings from and sets them through.
-    init(host: BarSettingsHost) {
+    /// The Updates row: the check button and the box, which start a check and read and write the updater.
+    /// It is built with the tab and held for the life of the tab, since its controls answer their actions through it
+    /// and a control keeps its target only weakly.
+    private let updatesSection: UpdatesSettingsSection
+
+    /// Builds the tab over `host`, which the Bar block reads the bar's settings from and sets them through, and over
+    /// `updates`, which the Updates row checks and reads.
+    init(host: BarSettingsHost, updates: UpdateControlling) {
         bar = BarSettingsSection(host: host)
+        updatesSection = UpdatesSettingsSection(updates: updates)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -36,7 +43,7 @@ final class GeneralSettingsViewController: NSViewController {
     /// Builds the tab as one vertical stack: the General block with the Bar block and the Mini screen row in its form, then
     /// the Dock section.
     override func loadView() {
-        let general = GeneralSettingsSection(bar: bar, miniScreen: miniScreen)
+        let general = GeneralSettingsSection(bar: bar, miniScreen: miniScreen, updates: updatesSection)
         let sections: [SettingsSection] = [general, DockSettingsSection()]
         let stack = NSStackView(views: sections.map { $0.view })
         stack.orientation = .vertical
@@ -55,13 +62,14 @@ final class GeneralSettingsViewController: NSViewController {
         preferredContentSize = Self.contentSize
     }
 
-    /// The tab comes on screen: the Bar block reads the bar again, and the Mini screen row reads the saved settings again,
-    /// so both show what they are now, since the status menu can change the bar and the mini screen while the window is
-    /// open.
+    /// The tab comes on screen: the Bar block reads the bar again, the Mini screen row reads the saved settings again,
+    /// and the Updates row reads its setting again, so every row shows what it is now, since the status
+    /// menu can change the bar and the mini screen while the window is open.
     override func viewWillAppear() {
         super.viewWillAppear()
         bar.reload()
         miniScreen.reload()
+        updatesSection.reload()
     }
 }
 

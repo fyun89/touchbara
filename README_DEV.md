@@ -37,7 +37,7 @@ For what Touchbara does and how to use it, read [README.md](README.md). This fil
 ## Build and run
 
 ```sh
-scripts/check.sh        # build, tests, format lint, function length and complexity scan
+scripts/check.sh        # macOS floor, release library tests, build, tests, format lint, function length and complexity scan
 scripts/build_app.sh    # builds build/Touchbara.app, signed with the Touchbara Dev certificate, or ad hoc without it
 open build/Touchbara.app
 ```
@@ -45,11 +45,12 @@ open build/Touchbara.app
 `scripts/check.sh` runs these stages in order and ends with `all checks passed`:
 
 1. **macOS floor**: the `.macOS` version in `Package.swift` must match `LSMinimumSystemVersion` in `build_app.sh`, which must be that version with `.0` added.
-2. **swift build**.
-3. **swift test** with code coverage.
-4. **swift format lint --strict** over `Sources` and `Tests`.
-5. **Function length and complexity** over `Sources`, using `scripts/function_check.awk`. `MAX_FUNCTION_LINES` defaults to 50 and `MAX_COMPLEXITY` to 10.
-6. **Coverage of TouchbaraCore**, informational only and not a gate.
+2. **Release library tests**: `scripts/test_release_lib.sh` tests `release_lib.sh`, the refusal paths of `release.sh`, and end-to-end runs of `release.sh` on fake tools, with no Keychain, network, signing or notarization.
+3. **swift build**.
+4. **swift test** with code coverage.
+5. **swift format lint --strict** over `Sources` and `Tests`.
+6. **Function length and complexity** over `Sources`, using `scripts/function_check.awk`. `MAX_FUNCTION_LINES` defaults to 50 and `MAX_COMPLEXITY` to 10.
+7. **Coverage of TouchbaraCore**, informational only and not a gate.
 
 Options:
 
@@ -66,6 +67,13 @@ What `build_app.sh` does:
 Other scripts:
 
 - `scripts/make_icon.swift` packs `AppIcon.icns`. Run it from the repository root.
+
+### Version and release inputs
+
+- `version.env` holds `VERSION` and `BUILD`, one per line. `build_app.sh` reads it and writes both into the app. `TOUCHBARA_VERSION_FILE` names another file.
+- The first `swift build` downloads Sparkle 2.11.1, the update framework, from its GitHub package, so the first build needs network access. The version is pinned exactly in `Package.swift`, and only the `Touchbara` target uses it.
+- A release build needs three inputs, all set or none: `TOUCHBARA_FEED_URL` (the appcast address), `TOUCHBARA_ED_PUBLIC_KEY` (the public half of the update key) and `TOUCHBARA_SIGN_IDENTITY` (the Developer ID signing identity). A partial set stops the build. A build with none of them is local: it writes no update key, so it never starts the updater.
+- `scripts/release.sh` builds the signed, notarized disk image and the appcast. Outside the first release and rehearsal builds, it stops unless both numbers rise over the previous release. It runs only in the public clone, and it uploads nothing.
 
 ### Quit and a single copy
 
@@ -324,7 +332,8 @@ Keys (`BarItem+Coding.swift`):
 - The header shows the app name and version (`GeneralSettingsSection.swift`).
 - The Bar block caption reads "A group you open from the bar goes back to the Default Group." (`BarSettingsSection.swift`). The timer pop-up's accessibility label is "Go back, timer" (`BarSettingsSection.swift`).
 - The apps list marks an app that is not installed with "(not installed)" (`AppChoicesList.swift`).
-- About (`AboutContent.swift`): the licence line "AGPL-3.0-only licence. © Touchbara contributors.", the warranty line "Provided as is, without warranty of any kind.", and "Coming soon", the caption under the disabled Check for Updates button (`GeneralSettingsSection.swift`). "Source Code on GitHub" opens the project page (`AboutContent.swift`). "Buy Felix a coffee" opens `https://buymeacoffee.com/touchbara` (`AboutContent.swift`). The coffee button uses the `cup.and.saucer.fill` symbol (`GeneralSettingsSection.swift`).
+- Updates (`UpdatesSettingsSection.swift`; `UpdateRules.swift` holds the words): the row has the button "Check for Updates…" and, in a release build, the box "Enable Automatic Check". The box is on by default and writes at once, with no Apply. The button is enabled while the updater can check, as the updater reports it (`observeCanCheck`). A source build starts no updater: its button stays dimmed, and the caption "This copy was built from source and does not update itself." takes the box's place (`UpdateController.swift`). The status menu shows "Update Available…" while a found update is in the session (`UpdateMenuSection.swift`).
+- About (`AboutContent.swift`): the licence line "AGPL-3.0-only licence. © Touchbara contributors." and the warranty line "Provided as is, without warranty of any kind." The "Source Code on GitHub" button opens the project page (`AboutContent.swift`). "Buy Felix a coffee" opens `https://buymeacoffee.com/touchbara` (`AboutContent.swift`). The coffee button uses the `cup.and.saucer.fill` symbol (`GeneralSettingsSection.swift`).
 - Links open with `NSWorkspace.shared.open` (`GeneralSettingsSection.swift`).
 - View Licence opens the bundled `LICENSE` (`LicenceSheet.swift`).
 
@@ -344,6 +353,7 @@ Reads:
 - App names and icons, through `NSWorkspace.urlForApplication(withBundleIdentifier:)` for an app's bundle id (`AppCoordinator.swift`; `ButtonItemFactory.swift`; `AppChoicesList.swift`). `InstalledAppScanner` lists the apps in `/Applications`, `~/Applications` and `/System/Applications` by the folder rule of the Hidden list. For each listed bundle it reads `Contents/Info.plist` for the bundle id and the background-only flag (`InstalledAppScanner.swift`). The Hidden list calls the scanner through `InstalledAppReader`, off the main thread, when the Functions tab comes on screen and when the Settings window becomes key while that tab shows, so the Applications folders are scanned.
 - The bundled `LICENSE` (`LicenceSheet.swift`), and pictures in the images folder (`PictureLoader`).
 - The notification authorisation status (`ConfigNotifier.swift`).
+- The updater, in release builds (read from the code and Sparkle 2.11.1's source; not checked on a Mac): the appcast at the feed address (see Network). Sparkle reads `SUFeedURL`, `SUEnableAutomaticChecks`, `SUScheduledCheckInterval`, `SUAutomaticallyUpdate` and `SUSendProfileInfo` from the app's defaults first, then from `Info.plist` (`SUHost.m`; `SPUUpdater.m`; `SPUUpdaterSettings.m`). It reads `SUPublicEDKey`, `SURequireSignedFeed`, `SUVerifyUpdateBeforeExtraction`, `SUAllowsKeyRotationBeforeExtraction`, `SUSignedFeedFailureExpirationInterval` and `SUAllowsAutomaticUpdates` from `Info.plist` only, so a defaults write cannot change them (`SUHost.m`; `AppInstaller.m`; `SUAppcastDriver.m`; `SPUUpdaterSettings.m`). The release build writes `SUFeedURL`, `SUPublicEDKey`, `SUEnableAutomaticChecks`, `SUAllowsAutomaticUpdates`, `SUVerifyUpdateBeforeExtraction`, `SURequireSignedFeed`, `SUAllowsKeyRotationBeforeExtraction` and `SUSignedFeedFailureExpirationInterval` into `Info.plist` (`scripts/release_lib.sh`). The app does not write `SUScheduledCheckInterval`, `SUAutomaticallyUpdate` or `SUSendProfileInfo` (`SPUUpdaterSettings.m`). The app reads the defaults key `updateTestFeed`, which is used only when it is an https address of one tagged release's appcast in this repository on github.com (`UpdateController.swift`; `UpdateRules.swift`).
 - Not read: the clipboard (there is no `NSPasteboard.general` use; pasteboards carry only drags, `EditDrag.swift`). Herdr and Rex files, transcripts and conversations: those apps appear only as preset definitions. Screen contents: no screen capture in reachable code.
 
 Writes:
@@ -352,15 +362,35 @@ Writes:
 - `reservation.json` (`AppSupportPaths.swift`), `touchbar-status.json` (`AppSupportPaths.swift`; only the unreachable mirror writes it), and `touchbara.lock` (`AppSupportPaths.swift`).
 - Pictures in the images folder, only from `pendingPictures` (`FunctionsDraft+Buttons.swift`). No screen picks a picture file, so this write path is not reachable from the UI.
 - UserDefaults: `windowNudgerEnabled` (`NudgerPreference.swift`) and the last Settings tab (`SettingsTabViewController.swift`).
-- There is no login item: no `SMAppService`, `LSSharedFileList`, LaunchAgent or `launchctl` use.
+- UserDefaults that Sparkle writes in release builds (read from Sparkle 2.11.1's source; not checked on a Mac):
+  - `SUEnableAutomaticChecks`, when Enable Automatic Check changes (`SPUUpdaterSettings.m`).
+  - `SULastCheckTime`, each time a check starts or ends (`SPUUpdater.m`).
+  - `SUHasLaunchedBefore`, once, when the updater first starts (`SPUUpdater.m`).
+  - `SUFeedURL`, removed at each release launch, so that a stored address cannot replace the release feed (`UpdateController.swift`; `SPUUpdater.m`).
+  - `SUSkippedVersion`, `SUSkippedMajorVersion` and `SUSkippedMajorSubreleaseVersion`, when the user chooses Skip This Version (`SPUUIBasedUpdateDriver.m`; `SPUSkippedUpdate.m`).
+  - `SUUpdateGroupIdentifier`, a random number that Sparkle creates on the first background check (`SUAppcastDriver.m`; `SUPhasedUpdateGroupInfo.m`).
+- The downloaded update, in the user's Caches folder under `dev.touchbara.app/org.sparkle-project.Sparkle`, in `PersistentDownloads` (`SPUDownloader.m`; `SPULocalCacheDirectory.m`). The download starts only after the user chooses Install (`SPUUIBasedUpdateDriver.m`). The installer then uses an `Installation` folder in the same place (`AppInstaller.m`), and installs the new app in place of the running one (`SUInstaller.m`). Not checked on a Mac.
+- There is no login item. The app's own code has no `SMAppService`, `LSSharedFileList`, LaunchAgent or `launchctl` use. When an update is installed, Sparkle's installer submits a launchd job for its progress tool with `SMJobSubmit`, which Sparkle's comment calls a non-permanent helper. That job is not a login item (`SUInstallerLauncher.m`; not checked on a Mac).
 
 Trash: `PictureStore.sweep` (`PictureStore.swift`) moves unused regular files with Touchbara names in the images folder to the Trash, through `FileTrashing`. It runs from `FunctionsDraft.save` (`FunctionsDraft.swift`; `FunctionsDraft+Buttons.swift`). A picture file you placed by hand with a Touchbara name can be moved there.
 
-Network: none. Sources, Tests, `Package.swift` and the scripts contain no `URLSession`, `NWConnection`, `NWListener`, CFNetwork, `URLRequest`, `dataTask`, `getaddrinfo` or socket use. The URL literals are the About links (`AboutContent.swift`), the prebuilt file URLs (`PrebuiltGroups.swift`), and the unreachable builder (`ButtonWebAddress.swift`). Links open with `NSWorkspace.shared.open` (`SystemActionBridge.swift`; `GeneralSettingsSection.swift`), which hands the link to the browser.
+Network: the app makes no network request of its own. Its only network use is the updater: Sparkle 2.11.1, pinned exactly in `Package.swift` and used by the `Touchbara` target only. A source build starts no updater and makes no update request. The points below are for release builds (see [Version and release inputs](#version-and-release-inputs)).
+
+- Checks: with Enable Automatic Check on, the app checks at each launch, and Sparkle checks about once a day while the app runs. Sparkle's default interval is one day, and the app does not set `SUScheduledCheckInterval` (`UpdateController.swift`; `SPUUpdater.m`; `SPUUpdaterSettings.m`). Check for Updates… checks when chosen. Each check fetches the appcast at the feed address.
+- Feed: `SUFeedURL` in `Info.plist` is the release feed. `scripts/build_app.sh` writes it from `TOUCHBARA_FEED_URL` when it stamps a release build (`scripts/release_lib.sh`). The defaults key `updateTestFeed` can replace it with a pre-release appcast, but the app takes that address only when it is an https address of one tagged release's appcast in this repository on github.com (`UpdateRules.swift`; `UpdateController.swift`).
+- Download: the disk image is downloaded only after the user chooses Install in Sparkle's update window (`SPUUIBasedUpdateDriver.m`). Automatic download is off, because release builds set `SUAllowsAutomaticUpdates` to NO (`scripts/release_lib.sh`; `SPUUpdaterSettings.m`).
+- Release notes: `scripts/release.sh` embeds them in the appcast (`--embed-release-notes`), so the update window makes no second request for them (`generate_appcast/ArchiveItem.swift`; `SPUUIBasedUpdateDriver.m`).
+- Profile: no system profile is sent. `SUSendProfileInfo` is not set, and Sparkle reads a missing key as off (`SPUUpdaterSettings.m`). Each request names the app and its version in an HTTP header (`SPUDownloadDriver.m`).
+- Signatures: the appcast must carry an EdDSA feed signature that the key in `SUPublicEDKey` verifies, because `SURequireSignedFeed` is YES, and `SUSignedFeedFailureExpirationInterval` is 0, so a feed whose signature fails is never accepted later (`SUAppcastDriver.m`). The disk image must match the `sparkle:edSignature` in the appcast's enclosure before it is unpacked, because `SUVerifyUpdateBeforeExtraction` is YES (`SUUpdateValidator.m`; `AppInstaller.m`). If that check fails, the disk image is refused, even when its Developer ID signature matches the team of the running app. The release build sets `SUAllowsKeyRotationBeforeExtraction` to NO, which turns that fallback off (`SUHost.m`; `AppInstaller.m`; `SUUpdateValidator.m`). Sparkle reads a missing key as allowing the fallback, so the setting must be written into every release build. Once the new app is unpacked, Sparkle checks its code signature when the update is code-signed (`SUUpdateValidator.m`). Changing the update key later means copies installed before the change cannot take updates signed with the new key, so each one needs a manual reinstall of `Touchbara.dmg`.
+- Turning automatic checks off: clear Enable Automatic Check in Settings > General. The box writes `SUEnableAutomaticChecks` to the app's defaults (`SPUUpdaterSettings.m`). With it off, nothing checks at launch or on the daily timer (`UpdateController.swift`; `SPUUpdater.m`). Check for Updates… still checks when chosen. A developer can set the same key with `defaults write dev.touchbara.app SUEnableAutomaticChecks -bool NO`, because Sparkle reads the defaults before `Info.plist` (`SUHost.m`).
+
+Other URL literals: the app's own code (`Sources`, `Tests`) has no `URLSession`, `NWConnection`, `NWListener`, CFNetwork, `URLRequest`, `dataTask`, `getaddrinfo` or socket use. The URL literals in the code are the About links (`AboutContent.swift`), the prebuilt file URLs (`PrebuiltGroups.swift`), and the `https://` prefix that `ButtonWebAddress.swift` adds to a website address typed without a scheme. That builder is reached from the Functions tab's New and Edit buttons, in the Open Website type of the button sheet (`FunctionsSettingsViewController.swift`; `ButtonDraft.swift`). Links open in the browser with `NSWorkspace.shared.open` (`SystemActionBridge.swift`; `GeneralSettingsSection.swift`).
+
+Scripts: `scripts/release.sh` contacts GitHub (`git fetch --tags origin`, from the public clone), Apple's notary service (`xcrun notarytool submit --wait` for the app and for the disk image, and `notarytool log` after a refusal), and Apple's timestamp server (`codesign --timestamp` on the disk image). `xcrun stapler staple` retrieves the notarization ticket. It uploads nothing, and Sparkle's `generate_appcast`, which it runs, makes no request. `scripts/build_app.sh` contacts Apple's timestamp server when it signs a release build. `scripts/check.sh` and `scripts/build_app.sh` run `swift build`, which downloads Sparkle the first time. `scripts/release_lib.sh` contacts nothing: it defines functions and reads files with `plutil`, `awk` and `git`. `scripts/test_release_lib.sh` runs with fake signing, notary and git tools and with no network tool on its path.
 
 Analytics: no analytics, telemetry or crash-reporting SDK appears in Sources, `Package.swift` or the scripts.
 
-Logs: the subsystem is `dev.touchbara.app` and the category is `app` (`Log.swift`). There is no log file. The app logs at `BarContentController.swift`, `ConfigService.swift` and `EditModeController.swift` (public). `ActionDispatcher.swift` logs "Action failed:" with the error text, without `privacy: .public`, so macOS keeps that text private by default (not checked on a Mac). For a link, `SystemActionBridge.swift` puts the address into that text. Refusals (`ActionDispatcher.swift`) carry no names or text.
+Logs: the subsystem is `dev.touchbara.app` and the category is `app` (`Log.swift`). There is no log file. Sparkle's own messages go to the system log under the subsystem `org.sparkle-project.Sparkle` and the category `Sparkle`, with public text (`SULog.m`; not checked on a Mac). The app logs at `BarContentController.swift`, `ConfigService.swift` and `EditModeController.swift` (public). `ActionDispatcher.swift` logs "Action failed:" with the error text, without `privacy: .public`, so macOS keeps that text private by default (not checked on a Mac). For a link, `SystemActionBridge.swift` puts the address into that text. Refusals (`ActionDispatcher.swift`) carry no names or text.
 
 ## Private macOS interfaces and the mirror
 

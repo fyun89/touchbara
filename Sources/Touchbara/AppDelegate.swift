@@ -7,10 +7,15 @@ import TouchbaraSystem
 /// and lets the coordinator restore the Dock and the Touch Bar when the app terminates.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coordinator: AppCoordinator?
+    /// Kept for the life of the app: Sparkle holds its delegates weakly, so nothing else would keep the updater alive.
+    private var updates: UpdateController?
 
-    /// Runs the launch flow first, and builds the app only when the run may start. A Quit answers before anything
-    /// else exists: no coordinator and no service is built at all.
+    /// Starts the updater first, so a crash later in launch still leaves a chance to update. Then it runs the launch
+    /// flow, and builds the app only when the run may start. A Quit answers before the coordinator exists.
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let updater = UpdateController()
+        updates = updater
+        updater.start()
         let outcome = ConfigStartupFlow.run(
             store: ConfigStore(fileURL: AppSupportPaths.configFile), asker: AlertStartupAsker())
         switch outcome {
@@ -21,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let service = ConfigService(startup: startup)
             let notifier = ConfigNotifier(fileName: AppSupportPaths.configFile.lastPathComponent)
             notifier.raiseLaunchNotices(startup)
-            let started = AppCoordinator(config: service, notifier: notifier)
+            let started = AppCoordinator(config: service, notifier: notifier, updates: updater)
             coordinator = started
             started.start()
         }

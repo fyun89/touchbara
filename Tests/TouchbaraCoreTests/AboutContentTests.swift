@@ -4,9 +4,9 @@ import Testing
 @testable import TouchbaraCore
 
 /// The words of the General tab that talk about the app itself: the version line at the top of the
-/// tab, the licence and warranty lines of the About group, the "Coming soon" words beside the disabled
-/// buttons, and the licence notice and full licence text behind "View Licence". Every test compares whole
-/// strings, so the wording of the window only changes here on purpose.
+/// tab, the licence and warranty lines of the About group, and the licence notice and full licence text
+/// behind "View Licence". Every test compares whole strings, so the wording of the window only changes
+/// here on purpose.
 @Suite("About content")
 struct AboutContentTests {
     /// The em-dash that the house rules keep out of the code, the comments and every word of the app.
@@ -84,13 +84,6 @@ struct AboutContentTests {
         #expect(AboutContent.warrantyLine == "Provided as is, without warranty of any kind.")
     }
 
-    /// Input: `comingSoon`. Expected: "Coming soon". Why: the disabled Updates button shows these words beside it, so
-    /// the state is not told by dimming alone.
-    @Test("the coming soon words are Coming soon")
-    func comingSoon() {
-        #expect(AboutContent.comingSoon == "Coming soon")
-    }
-
     /// Input: `licenceText`. Expected: text that starts with the line "Touchbara". Why: the notice opens with the name
     /// of the program, which is the first thing a reader of the licence sheet looks for.
     @Test("the licence text starts with the name of the program")
@@ -139,7 +132,7 @@ struct AboutContentTests {
         #expect(AboutContent.licenceText.hasSuffix("<https://www.gnu.org/licenses/>."))
     }
 
-    /// Input: the two version lines, the licence line, the warranty line, "Coming soon" and every line of
+    /// Input: the two version lines, the licence line, the warranty line and every line of
     /// the licence text, split into its lines. Expected: not one of those lines holds an em-dash (U+2014).
     /// Why: the house rule is no em-dash anywhere, and these words reach the user exactly as stored here.
     @Test("no line of any About string holds an em-dash")
@@ -149,7 +142,6 @@ struct AboutContentTests {
             AboutContent.versionLine(shortVersion: nil, build: nil),
             AboutContent.licenceLine,
             AboutContent.warrantyLine,
-            AboutContent.comingSoon,
             AboutContent.licenceText
         ]
         let lines = strings.flatMap { $0.split(separator: "\n", omittingEmptySubsequences: false) }

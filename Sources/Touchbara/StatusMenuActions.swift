@@ -12,4 +12,5 @@ protocol StatusMenuActions: AnyObject {
     func openAccessibilitySettings()
     func openScreenRecordingSettings()
     func quit()
+    func checkForUpdates()
 }

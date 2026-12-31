@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Host checks for Touchbara: the macOS floor match, build, tests, strict Swift format lint, and a rough
-# function length and complexity scan of Sources (scripts/function_check.awk). Nothing here installs a tool.
+# Host checks for Touchbara: the macOS floor match, the release script tests, build, tests, strict Swift format lint,
+# and a rough function length and complexity scan of Sources (scripts/function_check.awk). Nothing here installs a tool.
 # The function scan uses awk because no Swift complexity analyser is available without Xcode (SwiftLint needs Xcode).
 set -euo pipefail
 
@@ -38,6 +38,9 @@ if [ "$PLIST_FLOOR" != "$EXPECTED_PLIST_FLOOR" ]; then
     exit 1
 fi
 echo "macOS floor is $EXPECTED_PLIST_FLOOR in both files"
+
+echo "== release library tests (scripts/test_release_lib.sh)"
+bash scripts/test_release_lib.sh
 
 echo "== swift build"
 swift build ${PLUGIN_FLAGS[@]+"${PLUGIN_FLAGS[@]}"}

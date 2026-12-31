@@ -16,6 +16,9 @@ final class SettingsTabViewController: NSTabViewController {
     /// What the General tab's Bar block takes from the app. It is handed on when that tab is built and is held for the
     /// life of the window, so the tab never touches the config owner.
     private let barHost: BarSettingsHost
+    /// What the General tab's Updates row takes from the updater. It is handed on when that tab is built and is held
+    /// for the life of the window, like the bar host.
+    private let updates: UpdateControlling
     /// What the Advanced tab's switch and the Functions tab's Run Script rows take from the script side.
     private let scripts: ScriptSettingsHost
     /// The Functions session the Functions tab edits and the question before leaving it reads. It is kept here because
@@ -34,17 +37,20 @@ final class SettingsTabViewController: NSTabViewController {
 
     /// Builds the tabs over the Functions session `functions`, which the Functions tab edits and the window asks about
     /// before the tab is left, over `appearanceHost`, which the Appearance tab takes the look and the way to apply it
-    /// from, and over `barHost`, which the General tab's Bar block reads the Default Group and the list from. The tabs are
-    /// added in `viewDidLoad`, since the view is loaded only when the window shows them.
+    /// from, over `barHost`, which the General tab's Bar block reads the Default Group and the list from, and over
+    /// `updates`, which the General tab's Updates row reads. The tabs are added in `viewDidLoad`, since the view is
+    /// loaded only when the window shows them.
     init(
         functions: FunctionsSessionController, openConfigFolder: @escaping () -> Void,
-        appearanceHost: AppearanceSettingsHost, barHost: BarSettingsHost, scripts: ScriptSettingsHost
+        appearanceHost: AppearanceSettingsHost, barHost: BarSettingsHost, scripts: ScriptSettingsHost,
+        updates: UpdateControlling
     ) {
         self.functions = functions
         self.openConfigFolder = openConfigFolder
         self.appearanceHost = appearanceHost
         self.barHost = barHost
         self.scripts = scripts
+        self.updates = updates
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -84,13 +90,14 @@ final class SettingsTabViewController: NSTabViewController {
         return SettingsTab.allCases.firstIndex(of: SettingsTab.resolve(stored: stored)) ?? 0
     }
 
-    /// The view controller of one tab. This is the one place that names the tab files. The General tab is built with the
-    /// bar host, the Appearance tab with the appearance host, and the Functions tab with the session it edits and the
-    /// action that opens the config folder, since those are the only tabs that take something from the app.
+    /// The view controller of one tab. This is the one place that names the tab files. The General tab is built
+    /// with the bar host and the updater, the Appearance tab with the appearance host, and the Functions tab with the
+    /// session it edits and the action that opens the config folder, since those are the only tabs that take something
+    /// from the app.
     func viewController(for tab: SettingsTab) -> NSViewController {
         switch tab {
         case .general:
-            return GeneralSettingsViewController(host: barHost)
+            return GeneralSettingsViewController(host: barHost, updates: updates)
         case .appearance:
             return AppearanceSettingsViewController(host: appearanceHost)
         case .functions:
