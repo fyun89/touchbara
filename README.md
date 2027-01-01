@@ -1,6 +1,8 @@
 # Touchbara
 
-<img src="assets/AppIcon.svg" width="128" alt="Touchbara">
+<p align="center">
+  <img src="assets/AppIcon.svg" width="128" alt="Touchbara">
+</p>
 
 > Developers and advanced users: see [README_DEV.md](README_DEV.md) for building from source, the settings file, and how to extend Touchbara.
 
@@ -15,23 +17,40 @@ Touchbara shows a Touch Bar style row above the Dock on a MacBook that has no To
 
 ## Install and first run
 
-Today the only way to install Touchbara is to build it from source. The steps are in [README_DEV.md](README_DEV.md#build-and-run).
+No technical knowledge is needed. You need a MacBook with macOS 27 or later. To see your version, open the Apple menu at the top left and choose **About This Mac**.
 
-Once it is built and open, Touchbara has no Dock icon. Its icon sits in the menu bar. Only one copy can run, so a second launch exits at once. Touchbara does not start at login, so open it again after a restart. On first launch it creates its settings file with the defaults.
+1. **Download:** click **[Download Touchbara](https://github.com/fyun89/touchbara/releases/latest/download/Touchbara.dmg)**. A file named Touchbara.dmg is saved to your Downloads folder.
+2. **Open it:** double-click Touchbara.dmg. A small window opens.
+3. **Install:** in that window, drag **Touchbara** onto the **Applications** folder.
+4. **Start:** open your Applications folder and double-click **Touchbara**. If macOS asks whether you want to open an app downloaded from the internet, choose **Open**.
+5. **Find it:** Touchbara has no Dock icon and no window to manage. Its icon is in the menu bar at the top right of the screen, and the bar appears above the Dock.
+6. **Dock question:** Touchbara may ask about the Dock each time it starts, until the Dock is set that way or you tick **Don't remind me**. **Change Dock** moves the Dock to the bottom and hides it. **Not Now** leaves the Dock alone for now. See [The Dock](#the-dock).
+7. **Allow it:** click the Touchbara icon in the menu bar and choose **Accessibility is missing: Open Settings**, then turn Touchbara on. If it is not in the list, click **+** and choose Touchbara in Applications. See [Permissions](#permissions).
+
+After installing, you can eject the Touchbara disk: right-click it and choose **Eject**. All versions are listed on the [releases page](https://github.com/fyun89/touchbara/releases). To build Touchbara from source instead, see [README_DEV.md](README_DEV.md#build-and-run).
+
+Only one copy can run, so a second launch exits at once. Touchbara does not start at login, so open it again after a restart. On first launch it creates its settings file with the defaults.
 
 To quit Touchbara, choose **Quit Touchbara** from the menu bar menu. A normal quit gives back the space above the Dock that the bar used.
 
 ### Permissions
 
-Touchbara needs one permission: **Accessibility**. Grant it in System Settings, under Privacy and Security. Until it is granted, the menu bar menu lists it as missing, with an Open Settings line.
+Touchbara needs one permission: **Accessibility**. Grant it in System Settings, under Privacy and Security. Until it is granted, the menu bar menu lists it as missing, with a warning sign (⚠︎) and an Open Settings line.
 
-Without Accessibility, keystroke and media-key buttons, typed text, holding fn and the window nudger do not work.
+Without Accessibility, keystroke and media-key buttons, typed text, holding fn, the window nudger and the mini screen do not work.
 
 No feature in this version needs **Screen Recording**. The menu may still list it as missing. You can ignore that line.
 
-The first time Touchbara has a settings problem to report, macOS may ask whether Touchbara can show notifications. If you say no, the menu is the only place the problem shows.
+The first time Touchbara has a settings problem to report, or a new version to announce, macOS may ask whether Touchbara can show notifications. If you say no, the menu is the only place the problem or the new version shows.
 
 ## How to use it
+
+<p align="center">
+  <img src="assets/readme/hold-with-both-hands.png" width="720" alt="Both hands hold the sides of a MacBook, with the right thumb on the mini screen">
+</p>
+<p align="center">
+  <img src="assets/readme/tap-the-bar.png" width="720" alt="A finger taps a button on the bar while the other hand rests on the keyboard">
+</p>
 
 ### The bar
 
@@ -42,6 +61,33 @@ The bar sits above the Dock and shows one group at a time.
 - With three or more groups, press and hold the switch for about 0.4 seconds to open the group picker, then pick a group. The picker closes when you press Esc, click outside it, or leave it alone for five seconds. It does not open while you hold fn or edit the bar.
 - Hold fn to show the next group. It goes back when you let go.
 - A group you open from the bar goes back to the Default Group. You choose the timer and the click rule under **Go back** in General.
+
+### Stage Manager
+
+Touchbara works particularly well with Stage Manager, which keeps the screen layout simple, so we recommend using the two together. The regular desktop works too. You can turn Stage Manager on in System Settings > Desktop & Dock.
+
+### The Dock
+
+The bar works best with the Dock hidden at the bottom of the screen. When Touchbara starts with the bar on screen and the Dock is not set that way, it asks:
+
+> Touchbara works best with the Dock hidden at the bottom.
+
+Choose **Change Dock** to make the change, or **Not Now** to leave the Dock alone. Not Now asks again at the next launch. Tick **Don't remind me** to stop the question. Touchbara does not ask on a launch that already shows a question about an older settings file.
+
+Choosing **Change Dock** sets the Dock to hide automatically and to sit at the bottom of the screen. The Dock restarts, so it blinks briefly. You can undo this in System Settings > Desktop & Dock. If the Dock does not change, Touchbara shows an alert that names the two settings to set by hand.
+
+**Settings > General** has a **Change Dock** button for the same change, at any time. When the Dock is already hidden at the bottom, the button is dimmed and the row says so.
+
+### The mini screen
+
+The mini screen is a small panel at the edge of the built-in display. It shows an outline of each open window on that display.
+
+- Click an outline to bring that window to the front.
+- Swipe with a finger on a touch screen to scroll that window. A mouse or trackpad drag does not scroll, and a swipe that starts where another window covers the outline scrolls nothing.
+- Click the arrow beside the map to hide the panel. A small notch stays at the edge: click it, or swipe inward from it, to show the panel again.
+- Drag the grip at the top of the panel to resize it.
+
+It is on by default, on the right side. Turn it on or off, choose the side and set how see-through it is under **Settings > General > Mini screen**. The menu bar menu also has **Mini Screen**, next to **Window Nudger**. It needs the Accessibility permission.
 
 ### Editing the bar
 
@@ -75,7 +121,10 @@ Choose **Settings…** in the menu bar menu, or press Command-comma. The window 
   - **Secondary Group**: shown only while App Group is the Default Group.
   - **Apps with their own choice**: the apps that have a view of their own, and the group each one shows. An app that is not installed is marked "(not installed)".
   - **Go back**: the timer, which is 5, 7, 10, 30 or 60 seconds, or never. Then the click rule: "or after 1 click", "or after 2 clicks", or "on the timer only". The click rule is greyed out while the timer is never.
-- **About**: the licence line and the warranty line, **View Licence**, **Buy Felix a coffee**, **Source Code on GitHub**, and **Check for Updates**, which is disabled and says Coming soon.
+- **Mini screen**: **Show mini screen**, the **Side** it sits on, **Map opacity** and **Window opacity**. See [The mini screen](#the-mini-screen).
+- **Dock**: **Change Dock** makes the change described in [The Dock](#the-dock). The button is dimmed when the Dock is already hidden at the bottom.
+- **Updates**: **Check for Updates…** looks for a new version now. **Enable Automatic Check** turns the automatic checks on or off. See [Updates](#updates).
+- **About**: the licence line and the warranty line, **View Licence**, **Buy Felix a coffee** and **Source Code on GitHub**.
 
 **Appearance** shows a preview of the bar at the top, then these settings:
 
@@ -98,6 +147,16 @@ Changes on this tab wait for **Apply**. **Revert** drops them. **Restore Default
 
 If you leave the Functions tab with unsaved changes, Touchbara asks "Save changes to the bar?" with **Save**, **Discard** or **Keep Editing**. If you leave Appearance with unapplied changes, it asks "Apply the appearance changes?" with **Apply**, **Discard** or **Keep Editing**. Quitting Touchbara with unsaved changes asks the same questions.
 
+### Updates
+
+Touchbara checks for a new version when it starts, and about once a day while it runs. To turn these automatic checks off, clear **Enable Automatic Check** in Settings > General. **Check for Updates…** in the same place checks now.
+
+When Touchbara finds a new version, the menu bar menu shows **Update Available…**, with a warning sign (⚠︎) in front of it. Choose it to open the update window. Touchbara installs a new version only when you choose to install it.
+
+When the automatic check finds a new version, Touchbara posts one notification for each new version. The notification names the version. Click it to open the update window. It leaves Notification Center as soon as the update window comes forward, or when the update session ends. If notifications are not allowed for Touchbara, the menu item is the only sign.
+
+If a new version will not start, download Touchbara.dmg from the [latest release](https://github.com/fyun89/touchbara/releases/latest) and drag it onto the Applications folder again.
+
 ### Buttons for apps
 
 Chrome, Safari, Herdr and Rex have buttons of their own. With App Group as your Default Group, the bar shows an app's buttons while that app is in front. In the browsers these include Back, Forward, New Tab, Reload and Bookmark. In Herdr they include Agents, Tabs, Split Right and Split Down. Rex has its own set. These buttons act only while their app is in front.
@@ -108,14 +167,13 @@ Herdr and Rex also have **Approve**, **Disapprove** and **Elaborate**. Each one 
 
 ### Window nudger
 
-In the menu bar menu, **Window Nudger** is a row with a checkmark, in the Tools section. It is on by default. When it is on, Touchbara shortens the focused window of the app in front, so that the window stops above the bar instead of running under it. It does this when you resize a window into the bar, maximise it (also by double-clicking its title bar) or snap it, and when it first sees a window that already runs under the bar, such as one you have just opened. A window that you only move down under the bar keeps its size and is left alone, also after you switch to another app and back. When the bar grows upward over a window, for example when the bar gets taller, the window stops above the new top once you focus it and let go of the mouse button.
+In the menu bar menu, **Window Nudger** is a row with a checkmark. It is on by default. When it is on, Touchbara shortens the focused window of the app in front, so that the window stops above the bar instead of running under it. It does this when you resize a window into the bar, maximise it (also by double-clicking its title bar) or snap it, and when it first sees a window that already runs under the bar, such as one you have just opened. A window that you only move down under the bar keeps its size and is left alone, also after you switch to another app and back. When the bar grows upward over a window, for example when the bar gets taller, the window stops above the new top once you focus it and let go of the mouse button.
 
 ## Known limitations
 
-- **Build from source only.** Installing means building Touchbara yourself. See [README_DEV.md](README_DEV.md).
-- **No update check.** Check for Updates is disabled and says Coming soon.
+- **Updates need the downloaded app.** A copy you build from source does not update itself. Install Touchbara.dmg from the [latest release](https://github.com/fyun89/touchbara/releases/latest) to get updates.
 - **No App Touch Bar.** The view that would show an app's own Touch Bar is not offered in this version.
-- **No way to make a custom button in the app yet.** Custom buttons come only from hand edits to the settings file, which are not supported (see [Use with care](#use-with-care)).
+- **Custom buttons are limited.** **New Button…** in Settings > Functions makes a button that opens an app or a website, sends a keyboard shortcut or runs a script. Anything else needs hand edits to the settings file, which are not supported (see [Use with care](#use-with-care)).
 - **Script buttons run only when you allow them.** Turn them on in Settings > Advanced. Then choose a script file in the button builder and press Add or OK, which approves that file as it is now. A script runs with your permissions and only while the file matches its approval. If the file changes after you approved it, its button does not run until you press OK again. On a newer macOS than Touchbara has been tested on, or when a script cannot start on its own, Touchbara opens it in Terminal instead. A script file with no `#!` line at its top does not run; a compiled program does.
 - **Integrations is empty.**
 - **Built-in display only.** The bar is drawn on the built-in display. It hides when the lid is closed or the built-in display is mirrored.
@@ -147,11 +205,11 @@ Using Touchbara is at your own discretion. We do our best to keep it safe to use
 
 - **No analytics or telemetry.** Touchbara sends no usage data to anyone.
 - **No conversations with AI agents are collected.** Touchbara does not read the text, conversations or files inside Herdr, Rex or other apps. It knows an app by its name and icon, and for Chrome, Safari, Herdr and Rex it also has a built-in button list. The Herdr and Rex lists include the words Approve, Disapprove and Elaborate. It notices when an app comes to the front.
-- **It works offline.** The only thing Touchbara itself will go online for is updating: checking for and downloading new versions. Updating is not available yet, and you will be able to turn the check off.
+- **It works offline.** The only thing Touchbara itself goes online for is updating. It checks for new versions, and it downloads one only when you choose to install it. You can turn the automatic checks off in Settings > General.
 
 Some buttons control other apps, such as a web browser, and those apps may then use the internet. So do links you press.
 
-Touchbara keeps its settings and state files in `~/Library/Application Support/Touchbara` on your Mac. Its window nudger switch is stored in the app's macOS preferences. It writes short status messages to the macOS system log, not to a file. If opening a link fails, its web address can be part of that message.
+Touchbara keeps its settings and state files in `~/Library/Application Support/Touchbara` on your Mac. Its window nudger switch, your Don't remind me choice for the Dock offer, the list of update notices already shown, the mini screen settings and your script and macro approvals are stored in the app's macOS preferences. It writes short status messages to the macOS system log, not to a file. If opening a link fails, its web address can be part of that message.
 
 ## Contributing
 
@@ -164,3 +222,11 @@ If Touchbara is useful to you, you can [buy Felix a coffee](https://buymeacoffee
 ## Licence
 
 Touchbara is released under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). Copyright © Touchbara contributors. The full text is in [LICENSE](LICENSE). View Licence in the General tab of Settings shows it too.
+
+## Cool tip
+
+You can also hold the MacBook like a gamepad, whether it is on a desk or you are lying on the sofa, like this:
+
+<p align="center">
+  <img src="assets/readme/on-the-sofa.png" width="720" alt="A person lies on a sofa and holds a MacBook at its sides like a gamepad">
+</p>
