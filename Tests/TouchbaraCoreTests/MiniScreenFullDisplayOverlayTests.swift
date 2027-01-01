@@ -3,11 +3,11 @@ import Testing
 
 @testable import TouchbaraCore
 
-/// The covering rule for full-display overlays: a window above the menu bar's layer (25) that holds a whole
-/// display is not counted as covering, so a swipe on the window beneath it still scrolls. The window list gives
-/// each window's layer and bounds, and the display frames come from the display reader. The dumped cases are
-/// 14 windows, with their numbers, layers and bounds.
-@Suite("Mini screen covering: full-display overlays above the menu bar")
+/// The covering rule for full-display overlays: a window at the Dock's window level (20) or above that holds a
+/// whole display is not counted as covering, so a swipe on the window beneath it still scrolls. The window list
+/// gives each window's layer and bounds, and the display frames come from the display reader. The dumped cases
+/// are 14 windows, with their numbers, layers and bounds.
+@Suite("Mini screen covering: full-display overlays at the Dock's window level and above")
 struct MiniScreenFullDisplayOverlayTests {
     /// The built-in display the dump was read on: 1736 by 1133 points, at the origin.
     static let display = CGRect(x: 0, y: 0, width: 1736, height: 1133)
@@ -83,11 +83,12 @@ struct MiniScreenFullDisplayOverlayTests {
     }
 
     @Test(
-        "a window at the menu bar's layer or below is not an overlay, even over the whole display",
-        arguments: [0, 19, 25])
-    func wholeDisplayAtOrBelowMenuBarIsNotOverlay(layer: Int) {
-        // Input: a window at layer 0, 19 (the Touchbara bar) or 25 (the menu bar), with the built-in display as
-        // its bounds. Expected: not an overlay, so it still covers. Why: only a layer above the menu bar's is skipped.
+        "a window below the Dock's window level is not an overlay, even over the whole display",
+        arguments: [0, 19])
+    func wholeDisplayBelowDockLevelIsNotOverlay(layer: Int) {
+        // Input: a window at layer 0 or 19 (the Touchbara bar), with the built-in display as its bounds.
+        // Expected: not an overlay, so it still covers. Why: only a layer at the Dock's window level (20)
+        // or above is skipped.
         #expect(!Self.isOverlay(layer: layer, bounds: Self.display))
     }
 
@@ -173,7 +174,8 @@ struct MiniScreenFullDisplayOverlayTests {
     func dumpedMenuBarStillCovers() {
         // Input: the dump's windows and the built-in display, the target the app window at row 7 (number 15784,
         // which starts at y 40), and the spot (300, 42) in the strip the menu bar at layer 25 holds. Expected:
-        // covered, since the menu bar is not an overlay. Why: only windows above layer 25 are skipped.
+        // covered, since the menu bar is not an overlay. Why: only a whole-display window at the Dock's level
+        // or above is skipped, and the menu bar's strip is not one.
         let surface = Self.dumpedSurface(displayFrames: [Self.display])
         let target = MiniScreenTarget(windowNumber: 15784, ownerPID: 1)
         #expect(surface.isCovered(CGPoint(x: 300, y: 42), above: target))
@@ -214,12 +216,66 @@ struct MiniScreenFullDisplayOverlayTests {
     }
 
     @Test(
-        "a full-display window at layer 0, 19 or 25 still covers a spot beneath it", arguments: [0, 19, 25])
-    func wholeDisplayAtOrBelowMenuBarStillCovers(layer: Int) {
-        // Input: a full-display window at layer 0, 19 or 25 above a full-display window at layer 0 (number 1), with
-        // the built-in display given. Expected: the spot is covered. Why: these levels are not above the menu bar,
-        // so they keep covering, as the menu bar and the Touchbara bar do.
+        "a full-display window below the Dock's window level still covers a spot beneath it",
+        arguments: [0, 19])
+    func wholeDisplayBelowDockLevelStillCovers(layer: Int) {
+        // Input: a full-display window at layer 0 or 19 above a full-display window at layer 0 (number 1),
+        // with the built-in display given. Expected: the spot is covered. Why: these levels are below the
+        // Dock's window level, so they keep covering, as normal windows and the Touchbara bar do.
         let top = Self.read(2, layer: layer, bounds: Self.display)
+        let beneath = Self.read(1, layer: 0, bounds: Self.display)
+        let surface = MiniScreenSurface.make(
+            outlines: [], reads: [top, beneath], clickThroughNumbers: [], displayFrames: [Self.display])
+        #expect(surface.isCovered(Self.spot, above: MiniScreenTarget(windowNumber: 1, ownerPID: 1)))
+    }
+
+    @Test("a window at layer 23 holding the whole display does not cover the front app window")
+    func notificationCenterWindowDoesNotCoverFrontAppWindow() {
+        // Input: the reported window list, with a layer 23 Notification Center window (alpha 1)
+        // holding the whole built-in display in front of the dumped windows, and the spot (300, 300)
+        // in the front app window (number 1973). Expected: not covered. Why: a window at the Dock's
+        // level or above that holds a whole display is an overlay; before the fix this window
+        // covered every spot, so every swipe on the front app window scrolled nothing.
+        let notificationCenter = Self.read(23_501, layer: 23, bounds: Self.display)
+        let surface = MiniScreenSurface.make(
+            outlines: [], reads: [notificationCenter] + Self.dumpedReads, clickThroughNumbers: [],
+            displayFrames: [Self.display])
+        #expect(!surface.isCovered(Self.spot, above: Self.frontAppTarget))
+    }
+
+    @Test(
+        "a window at the Dock's level or above that holds the whole display is a full-display overlay",
+        arguments: [20, 23, 25])
+    func wholeDisplayAtDockLevelOrAboveIsOverlay(layer: Int) {
+        // Input: a window at layer 20 (the Dock's window level), 23 (the Notification Center window) or 25
+        // (the menu bar's level), with the built-in display as its bounds. Expected: an overlay, so the
+        // covering rule does not count it. Why: the cut is the Dock's level and up, so the layer 23 window
+        // of the report is skipped.
+        #expect(Self.isOverlay(layer: layer, bounds: Self.display))
+    }
+
+    @Test(
+        "a full-display window at the Dock's window level or above does not cover a spot beneath it",
+        arguments: [20, 23, 25])
+    func wholeDisplayAtDockLevelOrAboveDoesNotCover(layer: Int) {
+        // Input: a full-display window at layer 20, 23 or 25 above a full-display window at layer 0
+        // (number 1), with the built-in display given, and the spot (300, 300). Expected: not covered.
+        // Why: at or above the Dock's level a whole-display window is an overlay, so the window beneath
+        // keeps its swipes.
+        let top = Self.read(2, layer: layer, bounds: Self.display)
+        let beneath = Self.read(1, layer: 0, bounds: Self.display)
+        let surface = MiniScreenSurface.make(
+            outlines: [], reads: [top, beneath], clickThroughNumbers: [], displayFrames: [Self.display])
+        #expect(!surface.isCovered(Self.spot, above: MiniScreenTarget(windowNumber: 1, ownerPID: 1)))
+    }
+
+    @Test("a floating window (layer 3) that fills the display still covers a spot beneath it")
+    func floatingWholeDisplayWindowStillCovers() {
+        // Input: a full-display window at layer 3 (the floating window level) above a full-display
+        // window at layer 0 (number 1), with the built-in display given, and the spot (300, 300).
+        // Expected: covered. Why: layer 3 is below the Dock's window level, so a floating window that
+        // fills the display keeps covering, as normal windows do.
+        let top = Self.read(2, layer: 3, bounds: Self.display)
         let beneath = Self.read(1, layer: 0, bounds: Self.display)
         let surface = MiniScreenSurface.make(
             outlines: [], reads: [top, beneath], clickThroughNumbers: [], displayFrames: [Self.display])

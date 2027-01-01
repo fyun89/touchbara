@@ -4,8 +4,8 @@ import Testing
 @testable import TouchbaraCore
 @testable import TouchbaraSystem
 
-/// The refresh gives the touch surface it shows the display frames the environment reads, so the covering rule can
-/// skip a full-display overlay above the menu bar. Each test states its input, its expected result and why.
+/// The refresh gives the touch surface the display frames the environment reads, so the covering rule can skip a
+/// full-display overlay at the Dock's window level or above. Each test states its input, its expected result and why.
 @Suite("Mini screen refresh and full-display overlays")
 struct MiniScreenOverlayRefreshTests {
     /// The built-in display: 1736 by 1133 points, at the origin.

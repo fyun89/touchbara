@@ -13,8 +13,9 @@ public struct StackedWindow: Equatable, Sendable {
     /// True only for the on-screen dot, which lets touches through to what is under it. Touchbara's bar, the
     /// mini screen panel and its Settings window are not click-through and cover like any other window.
     public let isClickThrough: Bool
-    /// True for a full-display overlay: a window above the menu bar's layer whose bounds hold a whole display (see
-    /// `MiniScreenStacking.isFullDisplayOverlay`). The covering rule does not count such a window.
+    /// True for a full-display overlay: a window at the Dock's window level or above whose bounds hold
+    /// a whole display (see `MiniScreenStacking.isFullDisplayOverlay`). The covering rule does not count
+    /// such a window.
     public let isFullDisplayOverlay: Bool
 
     /// A window with the given number, screen bounds, opacity, click-through flag and full-display overlay flag.
@@ -55,15 +56,17 @@ public enum MiniScreenStacking {
     /// a window between 0 and this value stays in the list, and covers nothing.
     public static let minimumCoveringAlpha: Double = 0.1
 
-    /// The window level of the menu bar. A window above it that holds a whole display is a full-display overlay.
-    private static let menuBarLayer = 25
+    /// The window level of the Dock. A window at this level or above that holds a whole display is a
+    /// full-display overlay. Touchbara's bar and dot sit one level below, at 19, so they are never overlays.
+    private static let dockLayer = 20
 
-    /// True for a full-display overlay: a window above the menu bar's layer whose bounds hold one of `displayFrames`
-    /// entirely. The window server reports system overlays at these levels that span a display, and counting them
-    /// would refuse every swipe on that display. A window at the menu bar's layer or below is not an overlay, and
+    /// True for a full-display overlay: a window at the Dock's window level or above whose bounds hold one of
+    /// `displayFrames` entirely. The window server reports system overlays at these levels that span a display,
+    /// such as the Notification Center window at layer 23, and counting them would refuse every swipe on that
+    /// display. A window below the Dock's level is not an overlay, even one that holds a whole display, and
     /// neither is one that holds no display entirely. With no display frames, nothing is an overlay.
     public static func isFullDisplayOverlay(layer: Int, bounds: CGRect, displayFrames: [CGRect]) -> Bool {
-        layer > menuBarLayer && displayFrames.contains { bounds.contains($0) }
+        layer >= dockLayer && displayFrames.contains { bounds.contains($0) }
     }
 
     /// The outline a touch at `mapPoint` lands on: the last outline in `outlines` that holds the point, since

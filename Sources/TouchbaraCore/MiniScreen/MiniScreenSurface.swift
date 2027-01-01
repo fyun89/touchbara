@@ -24,8 +24,8 @@ public struct MiniScreenSurface: MiniScreenTouchSurface, Equatable, Sendable {
 
     /// The surface from one window-list read. The stacking list keeps the order of `reads`, which is front to back,
     /// and a window is click-through when its number is in `clickThroughNumbers`. A window is a full-display overlay
-    /// when it lies above the menu bar's layer and holds one of `displayFrames`; with no display frames, none is.
-    /// `panelFrame` is the mini screen panel's frame, which a swipe's spot is kept clear of.
+    /// when it lies at the Dock's window level or above and holds one of `displayFrames`. With no display frames,
+    /// none is. `panelFrame` is the mini screen panel's frame, which a swipe's spot is kept clear of.
     public static func make(
         outlines: [MiniScreenOutline], reads: [MiniScreenWindowRead], clickThroughNumbers: Set<CGWindowID>,
         displayFrames: [CGRect] = [], panelFrame: CGRect? = nil
