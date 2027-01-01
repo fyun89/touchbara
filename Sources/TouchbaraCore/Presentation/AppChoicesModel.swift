@@ -176,4 +176,16 @@ public enum AppChoiceListFocus: Sendable {
         }
         return min(removed, rowsLeft - 1)
     }
+
+    /// The index that a row has once rows go in one save. A row above it that goes moves it up by one, and a row below
+    /// it that goes leaves it where it is. When the row goes too, this is the index of the row that moves up into its
+    /// place. When the row was the last one, this can be the number of rows left, which `row(afterRemoving:rowsLeft:)`
+    /// turns into the row before it.
+    ///
+    /// - Parameters:
+    ///   - row: the index the row had before any row went.
+    ///   - removed: the indexes, before any row went, of the rows that went.
+    public static func index(of row: Int, afterRemoving removed: IndexSet) -> Int {
+        row - removed.filter { $0 < row }.count
+    }
 }

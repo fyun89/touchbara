@@ -1,5 +1,6 @@
 import AppKit
 import TouchbaraCore
+import TouchbaraSystem
 
 /// The tabs of the Settings window: one toolbar tab per `SettingsTab`, in the order of the cases, each with the view
 /// controller of its tab file, and the tab the user chose last remembered in user defaults. The window title is the
@@ -19,6 +20,12 @@ final class SettingsTabViewController: NSTabViewController {
     /// What the General tab's Updates row takes from the updater. It is handed on when that tab is built and is held
     /// for the life of the window, like the bar host.
     private let updates: UpdateControlling
+    /// The one Dock change of the app, which the General tab's Dock row starts and reads. It is handed on when that tab
+    /// is built and is held for the life of the window, like the updater.
+    private let dock: DockChanger
+    /// The prompt that shows the failure alert of a Dock change, which the General tab's Dock row shows as a sheet on
+    /// the Settings window. It is handed on when that tab is built and is held for the life of the window.
+    private let dockPrompt: DockPrompt
     /// What the Advanced tab's switch and the Functions tab's Run Script rows take from the script side.
     private let scripts: ScriptSettingsHost
     /// The Functions session the Functions tab edits and the question before leaving it reads. It is kept here because
@@ -34,16 +41,21 @@ final class SettingsTabViewController: NSTabViewController {
     /// line of the apps list under its question. A pick of the user leaves it false, so `tabView(_:shouldSelect:)`
     /// lets the window's own choice through without asking it again.
     var isSelectingWithoutAsking = false
+    /// True from the moment the General tab is chosen until the choice has returned. The tab view hands the focus back to
+    /// the control it remembers for a tab when that tab is chosen, and the window needs to know a choice is under way, so
+    /// that a remembered control below the fold does not scroll the tab (`GeneralSettingsViewController.grantedFocus`).
+    private(set) var isChoosingGeneralTab = false
 
     /// Builds the tabs over the Functions session `functions`, which the Functions tab edits and the window asks about
     /// before the tab is left, over `appearanceHost`, which the Appearance tab takes the look and the way to apply it
-    /// from, over `barHost`, which the General tab's Bar block reads the Default Group and the list from, and over
-    /// `updates`, which the General tab's Updates row reads. The tabs are added in `viewDidLoad`, since the view is
-    /// loaded only when the window shows them.
+    /// from, over `barHost`, which the General tab's Bar block reads the Default Group and the list from, over
+    /// `updates`, which the General tab's Updates row reads, and over `dock` and `dockPrompt`, which the General tab's
+    /// Dock row changes the Dock with and shows its failure with. The tabs are added in `viewDidLoad`, since the view
+    /// is loaded only when the window shows them.
     init(
         functions: FunctionsSessionController, openConfigFolder: @escaping () -> Void,
         appearanceHost: AppearanceSettingsHost, barHost: BarSettingsHost, scripts: ScriptSettingsHost,
-        updates: UpdateControlling
+        updates: UpdateControlling, dock: DockChanger, dockPrompt: DockPrompt
     ) {
         self.functions = functions
         self.openConfigFolder = openConfigFolder
@@ -51,6 +63,8 @@ final class SettingsTabViewController: NSTabViewController {
         self.barHost = barHost
         self.scripts = scripts
         self.updates = updates
+        self.dock = dock
+        self.dockPrompt = dockPrompt
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -91,13 +105,14 @@ final class SettingsTabViewController: NSTabViewController {
     }
 
     /// The view controller of one tab. This is the one place that names the tab files. The General tab is built
-    /// with the bar host and the updater, the Appearance tab with the appearance host, and the Functions tab with the
-    /// session it edits and the action that opens the config folder, since those are the only tabs that take something
-    /// from the app.
+    /// with the bar host, the updater and the Dock change, the Appearance tab with the appearance host, and the
+    /// Functions tab with the session it edits and the action that opens the config folder, since those are the only
+    /// tabs that take something from the app.
     func viewController(for tab: SettingsTab) -> NSViewController {
         switch tab {
         case .general:
-            return GeneralSettingsViewController(host: barHost, updates: updates)
+            return GeneralSettingsViewController(
+                host: barHost, updates: updates, dock: dock, dockPrompt: dockPrompt)
         case .appearance:
             return AppearanceSettingsViewController(host: appearanceHost)
         case .functions:
@@ -122,6 +137,19 @@ final class SettingsTabViewController: NSTabViewController {
         _ = controller.view
         let preferred = controller.preferredContentSize
         return preferred == .zero ? Self.contentSize : preferred
+    }
+
+    /// The view controller of the General tab, which the window fits to its screen and scrolls, or nil until the tabs
+    /// are built.
+    var generalController: GeneralSettingsViewController? {
+        tabViewItems.lazy.compactMap { $0.viewController as? GeneralSettingsViewController }.first
+    }
+
+    /// True when the General tab is the tab that shows now. False for every other tab, and while no tab is selected.
+    var showsGeneralTab: Bool {
+        let index = selectedTabViewItemIndex
+        guard tabViewItems.indices.contains(index) else { return false }
+        return tabViewItems[index].viewController is GeneralSettingsViewController
     }
 
     /// The tab the user wants to go to, asked before the switch happens. The answer of the super is the
@@ -168,10 +196,19 @@ final class SettingsTabViewController: NSTabViewController {
         tabView.window?.toolbar?.selectedItemIdentifier = NSToolbarItem.Identifier(rawValue: identifier)
     }
 
+    /// Marks whether the choice that is starting is the choice of the General tab, from its start until
+    /// `tabView(_:didSelect:)` ends it. It comes after the question of `tabView(_:shouldSelect:)` has let the pick
+    /// through, and before the tab is shown and its focus handed back.
+    override func tabView(_ tabView: NSTabView, willSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, willSelect: tabViewItem)
+        isChoosingGeneralTab = tabViewItem?.viewController is GeneralSettingsViewController
+    }
+
     /// Stores the tab the user chose, so the next open shows it again, and titles the window with it: the title of
-    /// the window is the name of the tab that shows.
+    /// the window is the name of the tab that shows. It also ends the choice of the General tab that `willSelect` began.
     override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
         super.tabView(tabView, didSelect: tabViewItem)
+        isChoosingGeneralTab = false
         tabView.window?.title = tabViewItem?.label ?? ""
         guard let identifier = tabViewItem?.identifier as? String else { return }
         UserDefaults.standard.set(identifier, forKey: SettingsTab.lastTabKey)

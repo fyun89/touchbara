@@ -183,7 +183,9 @@ final class AppChoicesList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         return cell
     }
 
-    /// A pick in a row's pop-up holds the view for the row's app. Nothing is written until Save.
+    /// A pick in a row's pop-up holds the view for the row's app. Nothing is written until Save. A pick that holds a
+    /// removal while the pop-up has the focus moves the focus to the row's restore button, since a disabled pop-up
+    /// gives its focus up.
     @objc private func popUpPicked(_ popUp: NSPopUpButton) {
         guard let cell = popUp.superview as? AppChoiceCell,
             let picked = popUp.selectedItem?.representedObject as? GroupID
@@ -191,7 +193,13 @@ final class AppChoicesList: NSObject, NSTableViewDataSource, NSTableViewDelegate
             return
         }
         let bundleID = cell.bundleID
+        let popUpHadFocus = table.window?.firstResponder === popUp
         change { draft.pick(picked, for: bundleID) }
+        // A held removal disables the pop-up, and AppKit then moves the focus from it to the list's table. A keyboard
+        // user keeps their place on the row's restore button instead.
+        if popUpHadFocus, cell.showsRestore {
+            table.window?.makeFirstResponder(cell.removeButton)
+        }
     }
 
     /// The remove button of a row holds the removal of the app's own choice, and the restore that the button becomes
@@ -245,7 +253,7 @@ final class AppChoicesList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         lastSave.saveEnded(AppChoicesSaveReport(outcome: outcome))
         let applied = apply()
         if case .removed(let removed) = applied, let focused, removed.contains(focused) {
-            focusAfterRemoval(of: focused)
+            focusAfterRemoval(of: AppChoiceListFocus.index(of: focused, afterRemoving: removed))
         }
         return lastSave.letsQuitOrLeaveGoOn
     }
@@ -316,8 +324,9 @@ final class AppChoicesList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         return nil
     }
 
-    /// Moves the focus after a row left at `removed`: to the pop-up of the row that moved up into its place, or of the
-    /// row before it when it was the last, and to the control after the list when no row is left.
+    /// Moves the focus after the focused row left. `removed` is the index that row has in the list that is left: the
+    /// index of the row that moved up into its place. The focus goes to that row's pop-up, or to the pop-up of the row
+    /// before it when the row was the last, and to the control after the list when no row is left.
     private func focusAfterRemoval(of removed: Int) {
         let next = AppChoiceListFocus.row(afterRemoving: removed, rowsLeft: rows.count)
         if let next, let cell = table.view(atColumn: 0, row: next, makeIfNecessary: true) as? AppChoiceCell {

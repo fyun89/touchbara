@@ -28,7 +28,8 @@ final class MiniScreenController {
         let raiser = MiniScreenWindowRaiser(
             windowing: SystemAccessibilityWindowing(), gate: gate, isTrusted: isTrusted)
         let session = MiniScreenSwipeSession(
-            sink: sink, windows: windows, scheduler: MainQueueScheduling(), clock: SystemUptimeClock())
+            sink: sink, windows: windows, scheduler: MainQueueScheduling(), clock: SystemUptimeClock(),
+            pointer: CGPointerReader())
         let router = MiniScreenGestureRouter(
             raiser: raiser, session: session, dot: dot, windows: windows, isTrusted: isTrusted,
             dotLead: MiniScreenTheme.dotLead, report: { Log.app.error("\($0, privacy: .public)") })

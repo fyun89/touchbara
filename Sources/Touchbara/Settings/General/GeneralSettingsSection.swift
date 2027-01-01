@@ -2,9 +2,9 @@ import AppKit
 import TouchbaraCore
 
 /// The General tab's own block: the header line with the name of the app and its version, and below it the
-/// two-column form, whose first row is the Bar block, then a line, then the Mini screen row, then a line, and then the
-/// updates, support and about rows, and "View Licence" opens the whole licence text in a sheet on the settings
-/// window. The Updates row is built by its own section.
+/// two-column form, whose first row is the Bar block, then a line, then the Mini screen row, then a line, then the
+/// Dock row, then a line, and then the updates, support and about rows, and "View Licence" opens the whole licence
+/// text in a sheet on the settings window. The Updates row and the Dock row are built by their own sections.
 ///
 /// The tab of the settings window keeps the views of the sections and not the sections themselves, and a control keeps
 /// its target only weakly, so nothing would hold the objects that answer the actions of the rows. The section hands
@@ -51,19 +51,22 @@ final class GeneralSettingsSection: SettingsSection {
     /// The symbol of the support button: a coffee cup before its title.
     private static let coffeeSymbolName = "cup.and.saucer.fill"
 
-    /// Builds the section over the Bar block, the Mini screen row and the Updates row it places in its form: the
-    /// header line, and the rows, the Bar block first. The controls are added in that order too, which is the tab
-    /// order: the Bar block, then the Mini screen checkbox, its side pop-up and its two opacity sliders, then Check for
-    /// Updates and Enable Automatic Check, the coffee button, View Licence, Source Code on GitHub. The openers join the
-    /// list of the view before the row that owns a button names one of them as its target.
-    init(bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection, updates: UpdatesSettingsSection) {
+    /// Builds the section over the Bar block, the Mini screen row, the Dock row and the Updates row it places in its
+    /// form: the header line, and the rows, the Bar block first. The controls are added in that order too, which is the
+    /// tab order: the Bar block, then the Mini screen checkbox, its side pop-up and its two opacity sliders, then the
+    /// Dock button, then Check for Updates and Enable Automatic Check, the coffee button, View Licence, Source Code on
+    /// GitHub. The openers join the list of the view before the row that owns a button names one of them as its target.
+    init(
+        bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection, updates: UpdatesSettingsSection,
+        dock: DockSetupSettingsSection
+    ) {
         let section = SectionView()
         section.keepAlive.append(licenceOpener)
         section.keepAlive.append(sourceCodeOpener)
         section.keepAlive.append(buyACoffeeOpener)
         view = section
         styleHeader()
-        addRows(bar: bar, miniScreen: miniScreen, updates: updates)
+        addRows(bar: bar, miniScreen: miniScreen, updates: updates, dock: dock)
         build()
     }
 
@@ -88,14 +91,15 @@ final class GeneralSettingsSection: SettingsSection {
         Bundle.main.object(forInfoDictionaryKey: key) as? String
     }
 
-    /// The rows of the form: the Bar block, a line, the Mini screen row, a line,
+    /// The rows of the form: the Bar block, a line, the Mini screen row, a line, the Dock row, a line,
     /// Updates, a line, the support row, which has no name, a line, and About.
     /// The names of the groups end at the same place in the left column, and the controls of a row start beside them.
     /// The Bar block is a row of this form, so its controls line up with the other controls of the tab. The
     /// Mini screen row holds two lines of controls, the checkbox and the side pop-up above the two opacity
     /// sliders, and its name sits beside the first of them.
     private func addRows(
-        bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection, updates: UpdatesSettingsSection
+        bar: BarSettingsSection, miniScreen: MiniScreenSettingsSection, updates: UpdatesSettingsSection,
+        dock: DockSetupSettingsSection
     ) {
         form.rowSpacing = Self.rowSpacing
         form.columnSpacing = Self.gap
@@ -115,6 +119,14 @@ final class GeneralSettingsSection: SettingsSection {
         let miniScreenRow = form.addRow(with: [rowLabel("Mini screen"), miniScreen.view])
         miniScreenRow.yPlacement = NSGridCell.Placement.top
         form.addRow(with: [NSView(), separator()])
+        // The Dock row holds the button and, under it, the caption, so its name sits beside the button, as the Mini
+        // screen name sits beside its first line.
+        let dockRow = form.addRow(with: [rowLabel(DockWords.rowLabel), dock.view])
+        dockRow.yPlacement = NSGridCell.Placement.top
+        // The Dock row's view fills the controls column, so its caption wraps to that column's
+        // width (UX spec 3.2).
+        form.cell(for: dock.view)?.xPlacement = NSGridCell.Placement.fill
+        form.addRow(with: [NSView(), separator()])
         form.addRow(with: [rowLabel("Updates"), updates.view])
         form.addRow(with: [NSView(), separator()])
         form.addRow(with: [rowLabel(""), supportRow()])
@@ -126,7 +138,7 @@ final class GeneralSettingsSection: SettingsSection {
 
     /// The width of the widest name of the form, at the size a label draws it: the width the names column needs.
     private static func widestName() -> CGFloat {
-        let names = ["Bar", "Mini screen", "Updates", "About"]
+        let names = ["Bar", "Mini screen", DockWords.rowLabel, "Updates", "About"]
         return names.map { NSTextField(labelWithString: $0).intrinsicContentSize.width }.max() ?? 0
     }
 
@@ -261,8 +273,8 @@ final class GeneralSettingsSection: SettingsSection {
         return label
     }
 
-    /// The line between two groups of rows: one under the Bar block, one under the Mini screen row, one
-    /// between Updates and the coffee button, and one between the coffee button and About.
+    /// The line between two groups of rows: one under the Bar block, one under the Mini screen row, one under the Dock
+    /// row, one between Updates and the coffee button, and one between the coffee button and About.
     private func separator() -> NSBox {
         let box = NSBox()
         box.boxType = .separator

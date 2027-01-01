@@ -36,6 +36,10 @@ final class AppCoordinator {
     private let notifier: ConfigNotifier
     /// The updater that the app started at launch. The status menu reads its found update and runs its check.
     private let updates: UpdateControlling
+    /// The one Dock change of the app, shared with the launch offer. The Settings Dock row starts a change through it.
+    private let dock: DockChanger
+    /// The prompt that shows the Dock change's failure alert. The Settings Dock row shows the alert through it.
+    private let dockPrompt: DockPrompt
     /// The session of the Settings > Functions tab: the draft both lists read, and the lock that keeps it and
     /// Edit Bar from editing config.json at once. Built on the first ask, which the menu makes by reading
     /// the lock, so the two never hold the file together.
@@ -57,7 +61,8 @@ final class AppCoordinator {
     /// there is never a second copy of it.
     private lazy var settingsWindow = SettingsWindowController(
         functions: functions, openConfigFolder: { [unowned self] in self.openConfigFolder() },
-        appearanceHost: self, barHost: self, scripts: scripts, updates: updates)
+        appearanceHost: self, barHost: self, scripts: scripts, updates: updates, dock: dock,
+        dockPrompt: dockPrompt)
     /// What the bar shows: the group it shows and the layer that draws it. Built on the first ask, so
     /// that its context comes from `context`, the one the popup reads too.
     private lazy var content = BarContentController(
@@ -105,13 +110,20 @@ final class AppCoordinator {
     private var flagCarry = FullScreenFlagCarry()
 
     /// The coordinator is built only after the launch flow has decided where the run starts, so it takes the config
-    /// service that flow produced and loads nothing of its own. It takes the updater that the app started at launch.
-    init(config service: ConfigService, notifier: ConfigNotifier, updates: UpdateControlling) {
+    /// service that flow produced and loads nothing of its own. It takes the updater that the app started at launch,
+    /// and the Dock change and its failure prompt that the Settings Dock row uses.
+    init(
+        config service: ConfigService, notifier: ConfigNotifier, updates: UpdateControlling,
+        dock: DockChanger,
+        dockPrompt: DockPrompt
+    ) {
         nudge = WindowNudgeService(accessor: accessor)
         miniScreen = MiniScreenController(gate: accessor.gate)
         config = service
         self.notifier = notifier
         self.updates = updates
+        self.dock = dock
+        self.dockPrompt = dockPrompt
         // Edit mode reads config.json through the launch gate, so a blocked start blocks Edit Bar too, and it
         // saves config.json through the config owner, the one writer of the file after launch.
         // One set of app command buttons serves the presses and the Edit Bar tiles, so both read the same keys.
@@ -199,7 +211,8 @@ final class AppCoordinator {
     }
 
     /// True while the bar is not shown: a full screen window covers its display, or there is no display to show it on.
-    private var barHidden: Bool {
+    /// The launch offer for the Dock setup reads it too, so the offer and the bar agree.
+    var barHidden: Bool {
         BarHiddenRule.isHidden(barDisplay: barDisplay, fullScreenCovered: fullScreen.isCovered)
     }
 

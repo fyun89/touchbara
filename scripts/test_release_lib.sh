@@ -951,11 +951,12 @@ test_origin_is_public_accepts_only_the_public_repository() {
 }
 
 test_origin_is_public_refuses_any_other_repository() {
-    # Input: the private repository, a look-alike name, a plain HTTP address, another owner and a local path.
+    # Input: a private repository of the owner (a sample name), a look-alike name, a plain HTTP address, another owner
+    #   and a local path.
     # Expected: exit 1 for each.
     # Why: a release run against a private or look-alike repository would publish the wrong history.
     local url
-    for url in https://github.com/fyun89/touchbara-private.git https://github.com/fyun89/touchbara.git.example \
+    for url in https://github.com/fyun89/touchbara-sample.git https://github.com/fyun89/touchbara.git.example \
         http://github.com/fyun89/touchbara.git https://github.com/someone/touchbara.git /srv/mirror/touchbara.git; do
         attempt origin_is_public "$url"
         if [ "$STATUS" -ne 1 ]; then
@@ -1035,6 +1036,172 @@ test_release_script_refuses_an_origin_that_is_not_the_public_repository() {
     expect_text "origin is not the public repository"
 }
 
+test_stage_dmg_layout_copies_the_picture_and_the_layout_into_the_stage() {
+    # Input: a root whose assets/dmg holds a picture and a stored layout, and an empty stage folder.
+    # Expected: exit 0. The stage holds the picture at .background/background.tiff and the layout at .DS_Store, with the
+    #   same bytes as the inputs.
+    # Why: Finder shows the picture and places the icons only when both files sit at these names in the disk image.
+    local root="$WORK/stage-ok" stage="$WORK/stage-ok-folder"
+    mkdir -p "$root/assets/dmg" "$stage"
+    printf 'picture bytes' > "$root/assets/dmg/background.tiff"
+    printf 'layout bytes' > "$root/assets/dmg/DS_Store"
+    attempt stage_dmg_layout "$stage" "$root"
+    expect_status 0
+    expect_value "picture in the stage" "picture bytes" "$(cat "$stage/.background/background.tiff")"
+    expect_value "layout in the stage" "layout bytes" "$(cat "$stage/.DS_Store")"
+}
+
+test_stage_dmg_layout_refuses_a_missing_picture_and_copies_nothing() {
+    # Input: a root with a stored layout and no picture, and an empty stage folder.
+    # Expected: exit 1. The output names the missing picture, assets/dmg/background.tiff, and the stage holds no layout.
+    # Why: a disk image without the picture opens as a plain window, so the release stops and names the missing file.
+    local root="$WORK/stage-no-picture" stage="$WORK/stage-no-picture-folder"
+    mkdir -p "$root/assets/dmg" "$stage"
+    printf 'layout bytes' > "$root/assets/dmg/DS_Store"
+    attempt stage_dmg_layout "$stage" "$root"
+    expect_status 1
+    expect_text "install window picture not found"
+    expect_text "assets/dmg/background.tiff"
+    if [ -e "$stage/.DS_Store" ]; then
+        fail_check "the layout was copied although the picture is missing"
+    fi
+}
+
+test_stage_dmg_layout_refuses_a_missing_layout_and_copies_nothing() {
+    # Input: a root with a picture and no stored layout, and an empty stage folder.
+    # Expected: exit 1. The output names the missing layout, assets/dmg/DS_Store, and the stage holds no picture.
+    # Why: without the stored layout the icons are not placed, so the release stops and names the missing file.
+    local root="$WORK/stage-no-layout" stage="$WORK/stage-no-layout-folder"
+    mkdir -p "$root/assets/dmg" "$stage"
+    printf 'picture bytes' > "$root/assets/dmg/background.tiff"
+    attempt stage_dmg_layout "$stage" "$root"
+    expect_status 1
+    expect_text "install window layout not found"
+    expect_text "assets/dmg/DS_Store"
+    if [ -e "$stage/.background/background.tiff" ]; then
+        fail_check "the picture was copied although the layout is missing"
+    fi
+}
+
+test_stage_dmg_layout_refuses_an_empty_layout_and_copies_nothing() {
+    # Input: a root with a picture and an empty stored layout (zero bytes), and an empty stage folder.
+    # Expected: exit 1. The output names assets/dmg/DS_Store and says it is empty, and the stage holds no picture.
+    # Why: an empty layout would ship a disk image with the default window and no message, so it is refused like a
+    #   missing file.
+    local root="$WORK/stage-empty-layout" stage="$WORK/stage-empty-layout-folder"
+    mkdir -p "$root/assets/dmg" "$stage"
+    printf 'picture bytes' > "$root/assets/dmg/background.tiff"
+    : > "$root/assets/dmg/DS_Store"
+    attempt stage_dmg_layout "$stage" "$root"
+    expect_status 1
+    expect_text "install window layout not found or empty"
+    expect_text "assets/dmg/DS_Store"
+    if [ -e "$stage/.background/background.tiff" ]; then
+        fail_check "the picture was copied although the layout is empty"
+    fi
+}
+
+test_stage_dmg_layout_refuses_an_empty_picture_and_copies_nothing() {
+    # Input: a root with an empty picture (zero bytes) and a stored layout, and an empty stage folder.
+    # Expected: exit 1. The output names assets/dmg/background.tiff and says it is empty, and the stage holds no layout.
+    # Why: an empty picture would ship a disk image with no picture behind the icons, so it is refused before any copy.
+    local root="$WORK/stage-empty-picture" stage="$WORK/stage-empty-picture-folder"
+    mkdir -p "$root/assets/dmg" "$stage"
+    : > "$root/assets/dmg/background.tiff"
+    printf 'layout bytes' > "$root/assets/dmg/DS_Store"
+    attempt stage_dmg_layout "$stage" "$root"
+    expect_status 1
+    expect_text "install window picture not found or empty"
+    expect_text "assets/dmg/background.tiff"
+    if [ -e "$stage/.DS_Store" ]; then
+        fail_check "the layout was copied although the picture is empty"
+    fi
+}
+
+test_check_layout_window_passes_for_a_layout_that_stores_the_window() {
+    # Input: a layout holding the icon positions (Iloc), the view options (icvp) and the picture name background.tiff,
+    #   which is stored as UTF-16 big endian, a zero byte before each character.
+    # Expected: exit 0 and no output.
+    # Why: a layout with all three records opens with the icons placed, the view set and the picture behind them.
+    local layout="$WORK/layout-complete"
+    printf 'Iloc\000\000\000\000icvp\000\000\000\000' > "$layout"
+    printf '\000b\000a\000c\000k\000g\000r\000o\000u\000n\000d\000.\000t\000i\000f\000f' >> "$layout"
+    attempt check_layout_window "$layout"
+    expect_status 0
+    expect_value "output" "" "$OUT"
+}
+
+test_check_layout_window_refuses_an_empty_layout_and_names_the_icon_positions() {
+    # Input: an empty layout file (zero bytes), which is what a run leaves when Finder stored nothing.
+    # Expected: exit 1. The output names Iloc, the icon positions.
+    # Why: an empty layout would pass the later checks and ship a plain window, so the run stops before assets/dmg.
+    local layout="$WORK/layout-empty"
+    : > "$layout"
+    attempt check_layout_window "$layout"
+    expect_status 1
+    expect_text "Iloc"
+}
+
+test_check_layout_window_refuses_a_layout_without_the_picture_name() {
+    # Input: a layout with the icon positions and the view options, and no picture name.
+    # Expected: exit 1. The output names background.tiff.
+    # Why: a layout that Finder saved before it stored the picture opens with no background, so it is refused.
+    local layout="$WORK/layout-no-picture"
+    printf 'Iloc\000\000\000\000icvp\000\000\000\000' > "$layout"
+    attempt check_layout_window "$layout"
+    expect_status 1
+    expect_text "background.tiff"
+}
+
+test_check_layout_window_refuses_a_layout_without_the_view_options() {
+    # Input: a layout with the icon positions and the picture name, and no view options (icvp).
+    # Expected: exit 1. The output names icvp.
+    # Why: without the view options the window's settings are not stored, so the layout is refused.
+    local layout="$WORK/layout-no-view"
+    printf 'Iloc\000\000\000\000' > "$layout"
+    printf '\000b\000a\000c\000k\000g\000r\000o\000u\000n\000d\000.\000t\000i\000f\000f' >> "$layout"
+    attempt check_layout_window "$layout"
+    expect_status 1
+    expect_text "icvp"
+}
+
+test_check_layout_window_refuses_a_missing_file() {
+    # Input: a path with no file behind it.
+    # Expected: exit 1. The output says the layout was not found and names the path.
+    # Why: a missing layout must fail with a named reason, never pass as an empty one.
+    local layout="$WORK/layout-absent"
+    attempt check_layout_window "$layout"
+    expect_status 1
+    expect_text "layout not found: $layout"
+}
+
+test_dmg_volume_name_is_touchbara_in_the_library() {
+    # Input: scripts/release_lib.sh, sourced by this run.
+    # Expected: DMG_VOLUME_NAME is Touchbara, the one volume name the release and the window layout share.
+    # Why: the stored layout names the volume's files, so a different name would leave the picture reference unresolved
+    #   and ship a plain window with no error.
+    expect_value "DMG_VOLUME_NAME" "Touchbara" "${DMG_VOLUME_NAME:-}"
+}
+
+test_release_script_names_the_volume_from_the_library() {
+    # Input: scripts/release.sh and scripts/dmg/make_layout.sh.
+    # Expected: each script takes the volume name from DMG_VOLUME_NAME, and neither writes the name Touchbara itself.
+    # Why: a second copy of the name could drift from the one the stored layout was made with, which would ship a plain
+    #   window with no error.
+    if ! grep -q -F -- "-volname \"\$DMG_VOLUME_NAME\"" "$ROOT/scripts/release.sh"; then
+        fail_check "scripts/release.sh does not create the disk image with -volname \"\$DMG_VOLUME_NAME\""
+    fi
+    if grep -q -F -- '-volname Touchbara' "$ROOT/scripts/release.sh"; then
+        fail_check "scripts/release.sh still writes the volume name Touchbara itself"
+    fi
+    if ! grep -q -F -- "VOLUME_NAME=\"\$DMG_VOLUME_NAME\"" "$ROOT/scripts/dmg/make_layout.sh"; then
+        fail_check "scripts/dmg/make_layout.sh does not take its volume name from DMG_VOLUME_NAME"
+    fi
+    if grep -q -F -- 'VOLUME_NAME="Touchbara"' "$ROOT/scripts/dmg/make_layout.sh"; then
+        fail_check "scripts/dmg/make_layout.sh still writes the volume name Touchbara itself"
+    fi
+}
+
 # Tools a release run could call by name. Each one must resolve to its fake first on the fixture PATH.
 FAKE_TOOLS="security codesign spctl hdiutil xcrun ditto swift gh git"
 # The system utilities the release and its stand-ins call, as name:absolute-path. They are the only tools on the fixture
@@ -1108,11 +1275,19 @@ exit 97
 FAKE
     cat > "$bin/hdiutil" <<'FAKE'
 #!/bin/bash
-# Only the one create call of the release, with its flags. It writes a placeholder image to the path given last.
+# Only the one create call of the release, with its exact flags. It keeps a copy of the folder it is given in the state
+# folder, so a case can check what the image would hold, and it writes a placeholder image to the path given last.
 echo "hdiutil $*" >> "$FAKE_LOG"
 case "$*" in
-    "create -volname Touchbara -srcfolder "*" -ov -format UDZO "*)
-        for last; do :; done
+    "create -volname Touchbara -fs HFS+ -srcfolder "*" -ov -format UDZO "*)
+        src=""
+        prev=""
+        for last; do
+            if [ "$prev" = -srcfolder ]; then src="$last"; fi
+            prev="$last"
+        done
+        rm -rf "$FAKE_STATE/staged"
+        cp -R "$src" "$FAKE_STATE/staged"
         printf 'fake disk image\n' > "$last"
         exit 0 ;;
 esac
@@ -1272,7 +1447,8 @@ commit_all() {      # DIR MESSAGE
 # Makes the throwaway repository DIR for a release run. Its fake tools are in DIR.bin, its fake state in DIR.state and
 # its call log in DIR.calls, all outside the repository so the tree stays clean. The repository holds two commits:
 # version 0.1.0 (build 1) with its change log, then version 0.2.0 (build 4) with a 0.2.0 section of one bullet. Its
-# origin is the public repository, so the origin check passes and nothing is fetched.
+# origin is the public repository, so the origin check passes and nothing is fetched. The first commit also holds the
+# install window files in assets/dmg, as placeholder bytes, because the release copies both into its disk image.
 make_stubbed_release_clone() {   # DIR
     local dir="$1"
     mkdir -p "$dir/scripts" "$dir.state" "$dir.home"
@@ -1285,6 +1461,9 @@ make_stubbed_release_clone() {   # DIR
     cp "$ROOT/scripts/release.sh" "$ROOT/scripts/release_lib.sh" "$dir/scripts/"
     write_fixture_scripts "$dir"
     printf '.build/\nbuild/\n' > "$dir/.gitignore"
+    mkdir -p "$dir/assets/dmg"
+    printf 'fake picture\n' > "$dir/assets/dmg/background.tiff"
+    printf 'fake layout\n' > "$dir/assets/dmg/DS_Store"
     printf 'VERSION=0.1.0\nBUILD=1\n' > "$dir/version.env"
     cat > "$dir/CHANGELOG.md" <<'CHANGELOG'
 # Changelog
@@ -1505,6 +1684,46 @@ CHANGELOG
     expect_no_signing_calls
 }
 
+test_stubbed_release_refuses_a_missing_install_window_picture() {
+    # Input: the tag v0.1.0 on the first commit, and a committed repository whose assets/dmg holds no picture.
+    # Expected: exit 1 and a message that the install window picture was not found. No hdiutil or codesign call is
+    #   made, and no disk image is written under the release name.
+    # Why: a disk image without the picture opens as a plain window, so the release must stop before it is made.
+    local dir="$WORK/stub-no-picture" release_dir
+    make_stubbed_release_clone "$dir"
+    git -C "$dir" rm -q assets/dmg/background.tiff
+    commit_all "$dir" "remove the picture"
+    git -C "$dir" tag v0.1.0 HEAD~2
+    run_stubbed_release "$dir"
+    expect_status 1
+    expect_text "install window picture not found"
+    expect_no_call '^(hdiutil|codesign) '
+    release_dir="$STUB_DIR/build/release"
+    if [ -e "$release_dir/Touchbara.dmg" ]; then
+        fail_check "a disk image was written under the release name"
+    fi
+}
+
+test_stubbed_release_refuses_a_missing_install_window_layout() {
+    # Input: the tag v0.1.0 on the first commit, and a committed repository whose assets/dmg holds no stored layout.
+    # Expected: exit 1 and a message that the install window layout was not found. No hdiutil or codesign call is
+    #   made, and no disk image is written under the release name.
+    # Why: a disk image without the stored layout opens with its icons unplaced, so the release must stop before it.
+    local dir="$WORK/stub-no-layout" release_dir
+    make_stubbed_release_clone "$dir"
+    git -C "$dir" rm -q assets/dmg/DS_Store
+    commit_all "$dir" "remove the layout"
+    git -C "$dir" tag v0.1.0 HEAD~2
+    run_stubbed_release "$dir"
+    expect_status 1
+    expect_text "install window layout not found"
+    expect_no_call '^(hdiutil|codesign) '
+    release_dir="$STUB_DIR/build/release"
+    if [ -e "$release_dir/Touchbara.dmg" ]; then
+        fail_check "a disk image was written under the release name"
+    fi
+}
+
 test_fake_tools_refuse_a_call_they_do_not_expect() {
     # Input: the fake security asked to dump the Keychain, the fake git asked to push, and the fake generate_keys asked
     #   to run with no -p flag, which would create a key.
@@ -1575,7 +1794,7 @@ test_stubbed_release_builds_the_artifacts_on_the_happy_path() {
     expect_call "xcrun stapler validate $release_dir/Touchbara.app"
     expect_call "spctl -a -t exec -vv $release_dir/Touchbara.app"
     expect_call "ditto $release_dir/Touchbara.app $work/dmg/Touchbara.app"
-    expect_call "hdiutil create -volname Touchbara -srcfolder $work/dmg -ov -format UDZO $work/Touchbara.dmg"
+    expect_call "hdiutil create -volname Touchbara -fs HFS+ -srcfolder $work/dmg -ov -format UDZO $work/Touchbara.dmg"
     expect_call "codesign --sign $FAKE_HASH --timestamp $work/Touchbara.dmg"
     expect_call "xcrun notarytool submit $work/Touchbara.dmg $NOTARY_FLAGS"
     expect_call "xcrun stapler staple $work/Touchbara.dmg"
@@ -1592,6 +1811,22 @@ test_stubbed_release_builds_the_artifacts_on_the_happy_path() {
     fi
 }
 
+test_stubbed_release_stages_the_install_window_before_the_disk_image() {
+    # Input: the tag v0.1.0 on the first commit, and the install window files committed in assets/dmg.
+    # Expected: exit 0. When hdiutil reads the disk image folder, the folder already holds the picture at
+    #   .background/background.tiff and the layout at .DS_Store, with the committed bytes.
+    # Why: the release copies both files in before the image is made, because an image made without them opens as a
+    #   plain window.
+    local dir="$WORK/stub-stage-window"
+    make_stubbed_release_clone "$dir"
+    git -C "$dir" tag v0.1.0 HEAD~1
+    run_stubbed_release "$dir"
+    expect_status 0
+    expect_value "picture in the image folder" "fake picture" \
+        "$(cat "$dir.state/staged/.background/background.tiff")"
+    expect_value "layout in the image folder" "fake layout" "$(cat "$dir.state/staged/.DS_Store")"
+}
+
 test_stubbed_release_ignores_a_local_branch_named_origin_main() {
     # Input: origin/main one commit behind HEAD, and a local branch named origin/main that points at HEAD.
     # Expected: exit 1 and a message that HEAD is not origin/main; no signing call follows.
@@ -1606,6 +1841,204 @@ test_stubbed_release_ignores_a_local_branch_named_origin_main() {
     expect_status 1
     expect_text "HEAD is not origin/main"
     expect_no_signing_calls
+}
+
+# Makes DIR the folder of a built app that names no user folder: a text plist and a binary with NUL bytes.
+make_clean_app() {   # DIR
+    mkdir -p "$1/Contents/MacOS" "$1/Contents/Resources"
+    printf 'plain text, no user folder\n' > "$1/Contents/Info.plist"
+    printf 'ab\0cd\0' > "$1/Contents/MacOS/Touchbara"
+}
+
+test_check_no_user_paths_passes_for_an_app_without_a_user_folder() {
+    # Input: an app folder with a plist and a binary, and no /Users/ in either.
+    # Expected: exit 0.
+    # Why: a clean release must pass the gate, or every build would stop at it.
+    make_clean_app "$WORK/clean-app"
+    attempt check_no_user_paths "$WORK/clean-app"
+    expect_status 0
+}
+
+test_check_no_user_paths_refuses_a_text_file_that_names_a_user_folder() {
+    # Input: an app folder whose resource note holds the path /Users/example/build.
+    # Expected: exit 1, and the output names the file.
+    # Why: a path in a text resource leaks the build Mac's account name as much as a path in the binary does.
+    make_clean_app "$WORK/text-app"
+    printf 'built in /Users/example/build\n' > "$WORK/text-app/Contents/Resources/notes.txt"
+    attempt check_no_user_paths "$WORK/text-app"
+    expect_status 1
+    expect_text "Contents/Resources/notes.txt"
+}
+
+test_check_no_user_paths_refuses_a_binary_that_names_a_user_folder() {
+    # Input: a binary with NUL bytes around the path /Users/example/build/Touchbara.o.
+    # Expected: exit 1, and the output names the binary.
+    # Why: the leak is in a binary, and a scan that skips binary files (grep -I) would let it through.
+    make_clean_app "$WORK/binary-app"
+    printf 'ab\0/Users/example/build/Touchbara.o\0cd' > "$WORK/binary-app/Contents/MacOS/Touchbara"
+    attempt check_no_user_paths "$WORK/binary-app"
+    expect_status 1
+    expect_text "Contents/MacOS/Touchbara"
+}
+
+test_check_no_user_paths_refuses_a_link_that_names_a_user_folder() {
+    # Input: an app folder with a symbolic link whose target is /Users/example/build/Touchbara.
+    # Expected: exit 1, and the output names the link.
+    # Why: a link's target is a path inside the app, and a scan of file contents does not read it.
+    make_clean_app "$WORK/link-app"
+    ln -s /Users/example/build/Touchbara "$WORK/link-app/Contents/MacOS/Latest"
+    attempt check_no_user_paths "$WORK/link-app"
+    expect_status 1
+    expect_text "Contents/MacOS/Latest"
+}
+
+test_check_no_user_paths_fails_for_a_missing_app_folder() {
+    # Input: an app folder that does not exist.
+    # Expected: exit 1, and the output names the folder.
+    # Why: a gate that cannot look at the app must stop the build, not let it through.
+    attempt check_no_user_paths "$WORK/no-such-app"
+    expect_status 1
+    expect_text "no-such-app"
+}
+
+# Runs check_no_user_paths with a readlink that always fails, as for a link that cannot be read. The subshell keeps the
+# stand-in inside this one call.
+check_with_unreadable_links() (   # APP_DIR
+    readlink() { return 1; }
+    check_no_user_paths "$1"
+)
+
+test_check_no_user_paths_refuses_a_link_it_cannot_read() {
+    # Input: an app folder with a link that readlink cannot read (the stand-in fails, as for a link removed or locked).
+    # Expected: exit 1, and the output names the link and says it cannot be read.
+    # Why: a link that cannot be read must stop the gate. A silent pass would let a leaked target through.
+    make_clean_app "$WORK/unreadable-link-app"
+    ln -s Info.plist "$WORK/unreadable-link-app/Contents/MacOS/Latest"
+    attempt check_with_unreadable_links "$WORK/unreadable-link-app"
+    expect_status 1
+    expect_text "cannot read the link"
+    expect_text "Contents/MacOS/Latest"
+}
+
+# The tools that build_app.sh calls for real, linked into the fixture's own PATH (the release fixtures above keep theirs).
+BUILD_SYSTEM_TOOLS="awk cat chmod cp dirname find grep mkdir plutil readlink rm sort tr"
+
+# Writes the fake tools of a build_app.sh run into BIN. Each call is logged to $FAKE_LOG. swift answers the two calls the
+# script makes; codesign and security answer nothing, so no identity is read and nothing is signed.
+write_build_fakes() {   # BIN
+    local bin="$1"
+    mkdir -p "$bin"
+    cat > "$bin/swift" <<'FAKE'
+#!/bin/bash
+# Build stand-in: the release build writes the executable from the state folder, with a Sparkle.framework folder beside it.
+echo "swift $*" >> "$FAKE_LOG"
+case "$*" in
+    "build -c release --show-bin-path")
+        mkdir -p "$FAKE_STATE/bin"
+        echo "$FAKE_STATE/bin"
+        exit 0 ;;
+    "build -c release --product Touchbara"|"build -c release --product Touchbara "*)
+        mkdir -p "$FAKE_STATE/bin/Sparkle.framework/Versions/B"
+        cp "$FAKE_STATE/executable.txt" "$FAKE_STATE/bin/Touchbara"
+        chmod 755 "$FAKE_STATE/bin/Touchbara"
+        exit 0 ;;
+esac
+echo "UNEXPECTED swift $*" >> "$FAKE_LOG"
+exit 97
+FAKE
+    cat > "$bin/strip" <<'FAKE'
+#!/bin/bash
+# Only the debug-map strip of the app copy is allowed. The executable is a text stand-in, so nothing is removed.
+echo "strip $*" >> "$FAKE_LOG"
+if [ "$1" = -S ]; then exit 0; fi
+echo "UNEXPECTED strip $*" >> "$FAKE_LOG"
+exit 97
+FAKE
+    cat > "$bin/ditto" <<'FAKE'
+#!/bin/bash
+# Copies the framework folder the build names, and logs the call.
+echo "ditto $*" >> "$FAKE_LOG"
+cp -R "$1" "$2"
+FAKE
+    cat > "$bin/codesign" <<'FAKE'
+#!/bin/bash
+# Logs the call and signs nothing: the fixture has no identity.
+echo "codesign $*" >> "$FAKE_LOG"
+exit 0
+FAKE
+    cat > "$bin/security" <<'FAKE'
+#!/bin/bash
+# Logs the call and lists no signing identity, so the build takes its ad hoc branch.
+echo "security $*" >> "$FAKE_LOG"
+exit 0
+FAKE
+    cat > "$bin/install_name_tool" <<'FAKE'
+#!/bin/bash
+# Logs the call. The executable is a text stand-in, so nothing is edited.
+echo "install_name_tool $*" >> "$FAKE_LOG"
+exit 0
+FAKE
+    chmod 755 "$bin/swift" "$bin/strip" "$bin/ditto" "$bin/codesign" "$bin/security" "$bin/install_name_tool"
+}
+
+# Writes the fixture of one build_app.sh run into DIR: the real script and release library of this checkout, the version
+# file and the bundle inputs, with the fake tools of write_build_fakes on a PATH of their own. EXECUTABLE_TEXT is the text
+# the fake swift writes as the release executable.
+make_build_app_fixture() {   # DIR EXECUTABLE_TEXT
+    local dir="$1" tool
+    mkdir -p "$dir/scripts" "$dir/assets" "$dir.sys" "$dir.state"
+    cp "$ROOT/scripts/build_app.sh" "$ROOT/scripts/release_lib.sh" "$dir/scripts/"
+    cp "$ROOT/version.env" "$dir/"
+    printf 'licence text\n' > "$dir/LICENSE"
+    printf 'icon\n' > "$dir/assets/AppIcon.icns"
+    printf '<svg/>\n' > "$dir/assets/MenuBarIcon.svg"
+    printf 'notices\n' > "$dir/assets/THIRD-PARTY-LICENSES.txt"
+    printf '%s\n' "$2" > "$dir.state/executable.txt"
+    for tool in $BUILD_SYSTEM_TOOLS; do
+        ln -sf "$(command -v "$tool")" "$dir.sys/$tool"
+    done
+    write_build_fakes "$dir.bin"
+}
+
+# Runs scripts/build_app.sh of the fixture DIR through its fake tools only, with a cleared environment, so no release input
+# and no signing identity reaches the run. Sets OUT and STATUS (through attempt), and STUB_LOG for the expect helpers.
+run_build_app() {   # DIR
+    local dir="$1"
+    STUB_LOG="$dir.calls"
+    : > "$STUB_LOG"
+    attempt env -i PATH="$dir.bin:$dir.sys" LANG=C FAKE_LOG="$STUB_LOG" FAKE_STATE="$dir.state" \
+        TOUCHBARA_APP_OUT="$dir.out" "$BASH" "$dir/scripts/build_app.sh"
+}
+
+# The call log of the last build must hold this text inside one of its lines.
+expect_call_text() {   # TEXT
+    if ! grep -q -F -- "$1" "$STUB_LOG"; then
+        fail_check "no call with '$1' in the log; the calls were: $(tr '\n' ';' < "$STUB_LOG")"
+    fi
+}
+
+test_build_app_strips_the_debug_map_from_the_app_copy() {
+    # Input: a fixture build whose release executable names no user folder.
+    # Expected: exit 0; the swift build call passes no compiler path map; and the app's copy of the executable is
+    #   stripped with -S.
+    # Why: the debug map names the object and module files in .build. Without the strip, the release binary names the
+    #   build Mac's folders, and with them the account name.
+    make_build_app_fixture "$WORK/strip-copy" "clean build"
+    run_build_app "$WORK/strip-copy"
+    expect_status 0
+    expect_no_call 'prefix-map'
+    expect_call "strip -S $WORK/strip-copy.out/Touchbara.app/Contents/MacOS/Touchbara"
+}
+
+test_build_app_refuses_a_binary_that_names_a_user_folder_before_signing() {
+    # Input: a fixture build whose release executable holds the path /Users/example/build.
+    # Expected: exit 1, the executable is named, and no codesign call is made.
+    # Why: a release that still names the build Mac must stop before it is signed or published.
+    make_build_app_fixture "$WORK/leak" "built in /Users/example/build"
+    run_build_app "$WORK/leak"
+    expect_status 1
+    expect_text "Contents/MacOS/Touchbara"
+    expect_no_call '^codesign '
 }
 
 run_case() {        # NAME: runs one check and prints its name first
@@ -1685,6 +2118,18 @@ run_case test_release_script_refuses_first_release_combined_with_rehearsal
 run_case test_release_script_refuses_a_rehearsal_file_inside_the_work_tree
 run_case test_release_script_refuses_a_dirty_tree
 run_case test_release_script_refuses_an_origin_that_is_not_the_public_repository
+run_case test_stage_dmg_layout_copies_the_picture_and_the_layout_into_the_stage
+run_case test_stage_dmg_layout_refuses_a_missing_picture_and_copies_nothing
+run_case test_stage_dmg_layout_refuses_a_missing_layout_and_copies_nothing
+run_case test_stage_dmg_layout_refuses_an_empty_layout_and_copies_nothing
+run_case test_stage_dmg_layout_refuses_an_empty_picture_and_copies_nothing
+run_case test_check_layout_window_passes_for_a_layout_that_stores_the_window
+run_case test_check_layout_window_refuses_an_empty_layout_and_names_the_icon_positions
+run_case test_check_layout_window_refuses_a_layout_without_the_picture_name
+run_case test_check_layout_window_refuses_a_layout_without_the_view_options
+run_case test_check_layout_window_refuses_a_missing_file
+run_case test_dmg_volume_name_is_touchbara_in_the_library
+run_case test_release_script_names_the_volume_from_the_library
 run_case test_stubbed_release_refuses_a_version_that_does_not_rise
 run_case test_stubbed_release_skips_the_version_check_only_with_first_release
 run_case test_stubbed_release_refuses_first_release_once_a_tag_exists
@@ -1692,9 +2137,20 @@ run_case test_stubbed_release_refuses_an_appcast_without_the_feed_signature
 run_case test_stubbed_release_refuses_a_notarization_that_is_not_accepted
 run_case test_stubbed_release_refuses_a_head_that_is_not_origin_main
 run_case test_stubbed_release_refuses_a_changelog_section_without_a_bullet
+run_case test_stubbed_release_refuses_a_missing_install_window_picture
+run_case test_stubbed_release_refuses_a_missing_install_window_layout
 run_case test_fake_tools_refuse_a_call_they_do_not_expect
 run_case test_fake_tools_fail_the_run_when_a_real_tool_would_be_reached
 run_case test_stubbed_release_builds_the_artifacts_on_the_happy_path
+run_case test_stubbed_release_stages_the_install_window_before_the_disk_image
 run_case test_stubbed_release_ignores_a_local_branch_named_origin_main
+run_case test_check_no_user_paths_passes_for_an_app_without_a_user_folder
+run_case test_check_no_user_paths_refuses_a_text_file_that_names_a_user_folder
+run_case test_check_no_user_paths_refuses_a_binary_that_names_a_user_folder
+run_case test_check_no_user_paths_refuses_a_link_that_names_a_user_folder
+run_case test_check_no_user_paths_refuses_a_link_it_cannot_read
+run_case test_check_no_user_paths_fails_for_a_missing_app_folder
+run_case test_build_app_strips_the_debug_map_from_the_app_copy
+run_case test_build_app_refuses_a_binary_that_names_a_user_folder_before_signing
 
 echo "all release library checks passed"

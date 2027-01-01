@@ -7,6 +7,8 @@
 #                      v* tag exists.
 #   --rehearsal FILE   builds the version in FILE, a throwaway that must sit outside the work tree. It skips the
 #                      previous-version check and the change log, and its release notes say it is a rehearsal.
+# The disk image shows the install window from the picture and the stored layout in assets/dmg. Both files are
+# committed, and the scripts in scripts/dmg make them. The run stops when either file is missing.
 # Needs in the Keychain: a Developer ID Application identity (or TOUCHBARA_SIGN_IDENTITY set to its name or hash), the
 # Sparkle update key made by generate_keys, and a notarytool profile named touchbara-notary. No credential is read from a
 # file or passed on a command line.
@@ -207,10 +209,11 @@ STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/Touchbara.app" || die "could not copy the app into the disk image folder"
 ln -s /Applications "$STAGE/Applications" || die "could not add the Applications link"
+stage_dmg_layout "$STAGE" "$ROOT" || exit 1
 # Built and checked in the work folder. It moves into build/release only after the appcast passes, so a run that
 # stops before then leaves no disk image under the release name.
 DMG="$WORK/Touchbara.dmg"
-hdiutil create -volname Touchbara -srcfolder "$STAGE" -ov -format UDZO "$DMG" \
+hdiutil create -volname "$DMG_VOLUME_NAME" -fs "$DMG_FILESYSTEM" -srcfolder "$STAGE" -ov -format UDZO "$DMG" \
     || die "hdiutil could not build the disk image"
 codesign --sign "$IDENTITY" --timestamp "$DMG" || die "codesign could not sign the disk image"
 notarize "$DMG" dmg

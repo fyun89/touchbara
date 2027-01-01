@@ -116,16 +116,22 @@ private func scrollMovement(forFingerMovement movement: CGVector) -> CGVector {
 /// and then posts its own pointer move and began phase.
 ///
 /// A lift that is fast enough coasts. Its momentum phases carry on from the scroll, each frame a little less far, until
-/// the motion is below the stop speed. A new swipe, a stop, a window that leaves the list or a release ends the coast
-/// at once.
+/// the motion is below the stop speed. A new swipe, a stop, a window that leaves the list, a release or a use of the
+/// mouse ends the coast at once.
 ///
 /// Spots and movements use the top-left global space of scroll and pointer events, the same space as the window list.
 /// Main thread only.
 public final class MiniScreenSwipeSession {
+    /// The distance, in points, that the pointer must move from a coast's spot before the mouse counts as in use. A
+    /// coast stops at this distance or more, and continues while the pointer is nearer.
+    private static let mouseMoveLimit: CGFloat = 1
+
     private let sink: any EventSink
     private let windows: any WindowListing
     private let scheduler: any DelayScheduling
     private let clock: any MiniScreenClock
+    /// The pointer that each coast frame reads, to see whether the mouse is in use. Nil means no pointer is read.
+    private let pointer: (any PointerReading)?
     /// The swipe under way, or nil when none is.
     private var current: Swipe?
     /// The coast under way, or nil when none is.
@@ -135,15 +141,18 @@ public final class MiniScreenSwipeSession {
     private var nextNumber = 0
 
     /// A session that posts to `sink`, asks `windows` whether a target is still listed, runs its coast frames on
-    /// `scheduler`, and reads the time from `clock`.
+    /// `scheduler`, and reads the time from `clock`. With a `pointer`, each coast frame reads it, and a coast stops
+    /// once the mouse is in use. Without one, no pointer is read.
     public init(
         sink: any EventSink, windows: any WindowListing,
-        scheduler: any DelayScheduling, clock: any MiniScreenClock = SystemUptimeClock()
+        scheduler: any DelayScheduling, clock: any MiniScreenClock = SystemUptimeClock(),
+        pointer: (any PointerReading)? = nil
     ) {
         self.sink = sink
         self.windows = windows
         self.scheduler = scheduler
         self.clock = clock
+        self.pointer = pointer
     }
 
     /// A session released mid-swipe or mid-coast leaves nothing open at the window server. A coast's momentum end
@@ -295,6 +304,17 @@ public final class MiniScreenSwipeSession {
         return windows.isListed(windowNumber)
     }
 
+    /// Whether the mouse is in use, so a coast must stop. It is in use while a mouse button is held down, or while the
+    /// pointer is `mouseMoveLimit` points or more from `spot`. A location that is not a number, from a pointer that
+    /// cannot be read, counts as moved. Without a pointer reader the mouse is never in use.
+    private func mouseIsInUse(from spot: CGPoint) -> Bool {
+        guard let pointer else { return false }
+        if pointer.isButtonDown { return true }
+        let location = pointer.location
+        let distance = hypot(location.x - spot.x, location.y - spot.y)
+        return distance.isNaN || distance >= Self.mouseMoveLimit
+    }
+
     /// Ends the swipe, with its end phase at the spot. Only an end that may coast reads the flick speed, so a cancel
     /// never asks the clock for it.
     private func endSwipe(coasting: Bool) throws {
@@ -344,10 +364,14 @@ public final class MiniScreenSwipeSession {
     }
 
     /// One frame of the coast `number`. A frame of a coast that has been stopped or replaced does nothing. Otherwise
-    /// the coast stops, with its momentum end, when its window has left the list or its motion has stopped. Any other
-    /// frame posts its movement and schedules the next.
+    /// the coast stops, with its momentum end, when the mouse is in use, when its window has left the list, or when its
+    /// motion has stopped. Any other frame posts its movement and schedules the next.
     private func frame(number: Int) {
         guard var running = coast, running.number == number else { return }
+        if mouseIsInUse(from: running.spot) {
+            _ = try? stopCoast()
+            return
+        }
         guard isListed(running.target) else {
             _ = try? stopCoast()
             return

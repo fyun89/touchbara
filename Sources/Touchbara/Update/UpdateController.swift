@@ -3,8 +3,8 @@ import Sparkle
 import TouchbaraCore
 
 /// The app's updater. A release build runs Sparkle's standard updater, started once at launch; a source build creates
-/// no Sparkle object at all. Sparkle's delegate callbacks only feed the session: an update found by the daily check
-/// appears in the status menu and opens no window by itself.
+/// no Sparkle object at all. Sparkle's delegate callbacks feed the session and the update banner. An update found by
+/// the daily check appears in the status menu and opens no window by itself; its banner announces it once per version.
 final class UpdateController: NSObject, UpdateControlling {
     let availability: UpdateAvailability
     /// Sparkle's standard updater, or nil in a source build. Kept here because Sparkle holds its delegates weakly.
@@ -12,12 +12,16 @@ final class UpdateController: NSObject, UpdateControlling {
     private var session = UpdateSession()
     private var canCheckObserver: NSKeyValueObservation?
     private var canCheckHandlers: [(Bool) -> Void] = []
+    /// The banner for a found update. Kept here, since the notification centre holds its delegate weakly.
+    private let banner: UpdateNotifier
 
-    /// Decides what this build is from the feed address and the public key in the bundle's Info.plist.
-    init(bundle: Bundle = .main) {
+    /// Decides what this build is from the feed address and the public key in the bundle's Info.plist, and takes the
+    /// banner that announces a found update.
+    init(bundle: Bundle = .main, banner: UpdateNotifier) {
         availability = UpdateAvailability.of(
             feedURL: bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String,
             publicKey: bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String)
+        self.banner = banner
         super.init()
     }
 
@@ -96,15 +100,25 @@ extension UpdateController: SPUStandardUserDriverDelegate {
         false
     }
 
-    /// The session shows the update, or offers it in the menu, so the update is held until the session finishes.
+    /// The session shows the update, or offers it in the menu, so the update is held until the session finishes. The
+    /// banner announces it too, unless the user started the check, since that check's window is already open.
     func standardUserDriverWillHandleShowingUpdate(
         _ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState
     ) {
         session.willShow()
+        banner.announce(version: update.displayVersionString, userInitiated: state.userInitiated)
     }
 
-    /// The session has finished, by a skip, a later reminder, an install or an error, so the menu stops offering it.
+    /// The user has given the update attention, by bringing its window forward, installing it or skipping it. The
+    /// banner leaves Notification Center then.
+    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+        banner.removeBanner()
+    }
+
+    /// The session has finished, by a skip, a later reminder, an install or an error, so the menu stops offering it
+    /// and the banner leaves Notification Center too.
     func standardUserDriverWillFinishUpdateSession() {
         session.didFinish()
+        banner.removeBanner()
     }
 }

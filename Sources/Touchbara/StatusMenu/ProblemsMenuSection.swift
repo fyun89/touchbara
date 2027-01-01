@@ -31,18 +31,18 @@ enum ProblemsMenuSection: StatusMenuSection {
             problems: snapshot.problems)
     }
 
-    /// One line of the problem block. A missing permission is a row that opens the settings which grant it; a
-    /// note is a line of text that cannot be chosen.
+    /// One line of the problem block. A missing permission is a row, marked as a warning, that opens the settings
+    /// which grant it; a note is a line of text that cannot be chosen.
     private static func problemItem(
         _ entry: StatusProblemEntry, router: MenuRouter, actions: StatusMenuActions
     ) -> NSMenuItem {
         switch entry.kind {
         case .openAccessibility:
-            return StatusMenuBuilder.command(entry.text, router: router) {
+            return StatusMenuBuilder.command(MenuWarning.marked(entry.text), router: router) {
                 actions.openAccessibilitySettings()
             }
         case .openScreenRecording:
-            return StatusMenuBuilder.command(entry.text, router: router) {
+            return StatusMenuBuilder.command(MenuWarning.marked(entry.text), router: router) {
                 actions.openScreenRecordingSettings()
             }
         case .note:

@@ -25,6 +25,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// What the General tab's Updates row takes from the updater. It is held for the life of the window, which
     /// outlives every show, and is handed to the tabs when the window is built.
     private let updates: UpdateControlling
+    /// The one Dock change of the app, which the General tab's Dock row starts and reads. It is held for the life of
+    /// the window, like the updater, and is handed to the tabs when the window is built.
+    private let dock: DockChanger
+    /// The prompt that shows the failure alert of a Dock change, which the General tab's Dock row shows as a sheet. It
+    /// is held for the life of the window and is handed to the tabs when the window is built.
+    private let dockPrompt: DockPrompt
     /// What the Advanced tab and the Functions tab's Run Script rows take from the script side. It is held for the life
     /// of the window, like the hosts above.
     private let scripts: ScriptSettingsHost
@@ -35,12 +41,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var sheetObserver: NSObjectProtocol?
 
     /// Builds the controller over the Functions session `functions`, the action `openConfigFolder`, the hosts
-    /// `appearanceHost` and `barHost`, and the updater `updates`. The window's tabs are built with all of them on the
-    /// first show, so the tabs edit one session and take the look, the bar settings and the updater from their hosts.
+    /// `appearanceHost` and `barHost`, the updater `updates`, and the Dock change `dock` with the prompt `dockPrompt`
+    /// that shows its failure. The window's tabs are built with all of them on the first show, so the tabs edit one
+    /// session and take the look, the bar settings, the updater and the Dock change from their hosts.
     init(
         functions: FunctionsSessionController, openConfigFolder: @escaping () -> Void,
         appearanceHost: AppearanceSettingsHost, barHost: BarSettingsHost, scripts: ScriptSettingsHost,
-        updates: UpdateControlling
+        updates: UpdateControlling, dock: DockChanger, dockPrompt: DockPrompt
     ) {
         self.functions = functions
         self.openConfigFolder = openConfigFolder
@@ -48,6 +55,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         self.barHost = barHost
         self.scripts = scripts
         self.updates = updates
+        self.dock = dock
+        self.dockPrompt = dockPrompt
         super.init()
     }
 
@@ -72,7 +81,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         let tabs = SettingsTabViewController(
             functions: functions, openConfigFolder: openConfigFolder, appearanceHost: appearanceHost,
-            barHost: barHost, scripts: scripts, updates: updates)
+            barHost: barHost, scripts: scripts, updates: updates, dock: dock, dockPrompt: dockPrompt)
         let window = SettingsWindow(tabs: tabs)
         // The sheet allowance goes on with the one window, since a window never built never shows a sheet
         // either. The observer watches every sheet of the app, so it is put on here, once.

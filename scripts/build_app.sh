@@ -13,6 +13,8 @@
 # assets/THIRD-PARTY-LICENSES.txt (Sparkle's licence and notices) is copied as Contents/Resources/THIRD-PARTY-LICENSES.txt.
 # assets/AppIcon.icns and assets/MenuBarIcon.svg are copied as Contents/Resources/AppIcon.icns (the app icon) and
 # Contents/Resources/MenuBarIcon.svg (the menu bar glyph). AppIcon.icns is made by scripts/make_icon.swift.
+# The copy of the executable is stripped of its debug map (strip -S).
+# Nothing in the app may name /Users/: check_no_user_paths (scripts/release_lib.sh) stops the build before anything is signed.
 # Nothing is installed, and the app is not launched.
 set -euo pipefail
 
@@ -100,6 +102,9 @@ echo "== bundle $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$EXECUTABLE" "$APP/Contents/MacOS/Touchbara"
+# The copy loses its debug map, which names each object and module file in .build. The symbol table stays, so the
+# functions keep their names. The build product in .build is not changed.
+strip -S "$APP/Contents/MacOS/Touchbara"
 # ditto keeps the framework's symlinks, which Sparkle depends on. The rpath lets the executable find the framework.
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$SPARKLE_SRC" "$APP/Contents/Frameworks/Sparkle.framework"
@@ -147,6 +152,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 PLIST
 
 stamp_plist "$APP/Contents/Info.plist" "$MODE"
+# Nothing in the app may name a folder of the build Mac. This stops the build before anything is signed.
+check_no_user_paths "$APP"
 
 # Local builds sign with the development certificate when it exists, otherwise ad hoc. Release builds sign with the
 # release identity, whose value is never printed. No -v: a self-signed certificate is not listed as valid. Capture

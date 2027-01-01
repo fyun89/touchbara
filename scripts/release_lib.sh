@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
 # Release helpers for scripts/build_app.sh and scripts/release.sh: read the version file, pick the build mode, stamp the
 # app's plist, and check the change log, the release tags, the appcast, the notary result, the update key and the identity.
-# Sourcing this file only defines functions. It runs on bash 3.2 and uses plutil, awk and git (macOS).
-# A failing function prints a named reason on stderr and returns 1. Every failure path returns explicitly, so the
-# result does not depend on the caller's set -e.
+# check_no_user_paths refuses an app folder that still names a user folder (/Users/) in any file or link.
+# Sourcing this file only defines functions and the DMG_FILESYSTEM and DMG_VOLUME_NAME constants. It runs on bash 3.2
+# and uses plutil, awk and git (macOS). A failing function prints a named reason on stderr and returns 1. Every failure
+# path returns explicitly, so the result does not depend on the caller's set -e.
+
+# The file system of every disk image the release makes and of the template the window layout is made on. The stored
+# layout refers to the picture by its place on the volume, so every build uses the same format. It is exported because
+# the scripts that source this file are the ones that read it.
+export DMG_FILESYSTEM="HFS+"
+
+# The volume name of every disk image the release makes and of the template the window layout is made on. The stored
+# layout names the volume's files, so a different name would leave the picture reference unresolved, and the release
+# would ship a plain window with no error. It is exported for the same reason as DMG_FILESYSTEM.
+export DMG_VOLUME_NAME="Touchbara"
 
 # Fails when a release input is empty. A release build needs a value for every input.
 require_value() {   # NAME VALUE
@@ -328,4 +339,78 @@ developer_id_from_listing() {   # FILE
 origin_is_public() {   # URL
     local origin_re='^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)fyun89/touchbara(\.git)?$'
     [[ "$1" =~ $origin_re ]]
+}
+
+# Copies the install window into STAGE, the folder the disk image is made from: the picture to
+# STAGE/.background/background.tiff and the stored layout to STAGE/.DS_Store, both read from ROOT/assets/dmg. Both
+# files are checked before anything is copied, so a missing or empty file leaves STAGE as it was. The reason names the
+# file, so a disk image never ships with the default window.
+stage_dmg_layout() {   # STAGE ROOT
+    local picture="$2/assets/dmg/background.tiff" layout="$2/assets/dmg/DS_Store"
+    if [ ! -s "$picture" ]; then
+        echo "install window picture not found or empty: $picture" \
+            "(make it with: swift scripts/dmg/background.swift assets/dmg)" >&2
+        return 1
+    fi
+    if [ ! -s "$layout" ]; then
+        echo "install window layout not found or empty: $layout" \
+            "(make it once with: scripts/dmg/make_layout.sh APP_BUNDLE)" >&2
+        return 1
+    fi
+    mkdir -p "$1/.background" || return 1
+    cp "$picture" "$1/.background/background.tiff" || return 1
+    cp "$layout" "$1/.DS_Store" || return 1
+}
+
+# Checks the window records in FILE, a .DS_Store copied off the install window template. Finder stores the icon
+# positions (Iloc), the view options (icvp) and the picture name (background.tiff) there. The picture name is UTF-16 big
+# endian, so the zero bytes are removed before the names are searched. Returns 0 when all three are present. Otherwise
+# it names the first one it lacks on stderr and returns 1, so a layout without the window is never saved.
+check_layout_window() {   # FILE
+    local record what
+    if [ ! -f "$1" ]; then
+        echo "layout not found: $1" >&2
+        return 1
+    fi
+    for record in Iloc icvp background.tiff; do
+        case "$record" in
+            Iloc) what="the icon positions" ;;
+            icvp) what="the view options" ;;
+            *) what="the picture name" ;;
+        esac
+        if ! LC_ALL=C grep -a -q -F -e "$record" < <(LC_ALL=C tr -d '\000' < "$1"); then
+            echo "the layout does not store $what ($record), so a disk image made from it would not show the" \
+                "install window" >&2
+            return 1
+        fi
+    done
+}
+
+# Checks that no file in the app folder APP_DIR names a user folder: none may hold /Users/, and no symbolic link may point
+# into one. grep -a reads binaries as text, and -l prints only file names, so no binary is echoed. grep does not read
+# a link's target, so the targets are read with readlink. Returns 0 when the app is clean. Otherwise it names each
+# offending file on stderr and returns 1, so a build that still names the build Mac's folders never reaches signing.
+check_no_user_paths() {   # APP_DIR
+    local app_dir="$1" status=0 hits="" link target
+    if [ ! -d "$app_dir" ]; then
+        echo "check_no_user_paths: $app_dir is not a folder" >&2
+        return 1
+    fi
+    hits="$(LC_ALL=C grep -r -l -a -F -- '/Users/' "$app_dir")" || status=$?
+    if [ "$status" -gt 1 ]; then
+        echo "check_no_user_paths: the scan of $app_dir failed (grep exit $status)" >&2
+        return 1
+    fi
+    while IFS= read -r link; do
+        target="$(readlink "$link")" || { echo "check_no_user_paths: cannot read the link $link" >&2; return 1; }
+        case "$target" in
+            */Users/*) hits="${hits:+$hits$'\n'}$link" ;;
+        esac
+    done < <(find "$app_dir" -type l)
+    if [ -n "$hits" ]; then
+        echo "the app still names a user folder (/Users/) in these files, so the build stops before signing:" >&2
+        printf '%s\n' "$hits" >&2
+        return 1
+    fi
+    return 0
 }
